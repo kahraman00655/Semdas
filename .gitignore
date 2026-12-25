@@ -3,5 +3,7 @@ build/
 local.properties
 *.jks
 *.keystore
+# Yalnızca deneme APK'sı içindir, gizli değildir; yayın anahtarı asla buraya konmaz.
+!app/deneme.keystore
 node_modules
 .idea/

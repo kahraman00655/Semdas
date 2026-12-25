@@ -14,6 +14,13 @@ android {
     }
 
     signingConfigs {
+        // Sabit deneme imzası: yeni deneme APK'sı eskisinin üstüne kurulabilsin.
+        getByName("debug") {
+            storeFile = file("deneme.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("upload") {
             System.getenv("KEYSTORE_FILE")?.let {
                 storeFile = file(it)
