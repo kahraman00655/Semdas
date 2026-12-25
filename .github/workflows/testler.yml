@@ -1,0 +1,17 @@
+name: Sunucu kuralları
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  kurallar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - name: Boş veritabanına şemayı kur
+        run: |
+          ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update -q && sudo apt-get install -yq postgresql)
+          sudo tests/pg.sh
+      - run: bun test tests/
