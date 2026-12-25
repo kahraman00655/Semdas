@@ -5,7 +5,7 @@ export type Details = { verified?: boolean; status: string | null; gender: strin
 export type Profile = { name: string; birth_date: string; age: number; bio: string; photos: string[] } & Details;
 export type Checkin = { id: string; kind: 'venue' | 'neighborhood'; venue_id: string | null; name: string; expires_at: string };
 export type Me = {
-  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; visibility?: 'open' | 'liked_only' | 'paused'; verify?: { open: boolean; status: null | 'pending' | 'approved' | 'rejected' | 'stale' }; filters?: Filters; checkin?: Checkin | null;
+  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; visibility?: 'open' | 'liked_only' | 'paused'; notices?: Notice[]; verify?: { open: boolean; status: null | 'pending' | 'approved' | 'rejected' | 'stale' }; filters?: Filters; checkin?: Checkin | null;
 };
 export type Place = { in_city: boolean; city: string | null; neighborhood: string | null; district: string | null };
 export type Venue = {
@@ -13,7 +13,10 @@ export type Venue = {
   rating: number | null; rating_count: number; active_count: number;
 };
 export type VenueCheckin = { id: string; user_id: string; name: string; rating: number | null; comment: string | null; active: boolean; days_ago: number };
-export type VenueDetail = Venue & { here_now: boolean; photos: { id: number; path: string; user_id: string }[]; checkins: VenueCheckin[] };
+export type Hood = { name: string; district: string | null; now: number; week: number; venues: Venue[] };
+export type MyReport = { id: number; kind: string; reason: string; at: string; result: 'open' | 'none' | 'acted' };
+export type Notice = { id: number; kind: string; reason: string; at: string };
+export type VenueDetail = Venue & { here_now: boolean; hours?: number[] | null; photos: { id: number; path: string; user_id: string }[]; checkins: VenueCheckin[] };
 export type Card = { id: string; name: string; age: number; bio: string; photos: string[]; proximity: string; close: boolean;
   job: string | null; status: string | null; verified?: boolean; interests: string[]; common: string[] };
 export type Match = {

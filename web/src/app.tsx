@@ -5,6 +5,7 @@ import { CityChat } from './city';
 import { getSpot, setSpot, SPOTS } from './demo';
 import { Discover } from './discover';
 import { AppError, codeOf, textFor, textOf } from './errors';
+import { HoodPage, NoticeSheet } from './hood';
 import { MeScreen } from './me';
 import { buzz, locate, openSettings } from './native';
 import { Places, VenuePage } from './places';
@@ -14,7 +15,7 @@ import type { Backend, CityStatus, Match, Me, Place } from './types';
 import { AppCtx, Button, Confirm, Ctx, Icon, left, Loading, Page, Plate, Tab, useNow } from './ui';
 
 // Üst üste açılan sayfalar. Aynı sayfa yeniden istenirse yığın o sayfaya kadar kapanır, sonsuza uzamaz.
-type Sheet = { k: 'mekan' | 'sohbet' | 'sehir' | 'kisi'; id: string };
+type Sheet = { k: 'mekan' | 'sohbet' | 'sehir' | 'kisi' | 'mahalle'; id: string };
 const push = (k: Sheet['k'], id = '') => (s: Sheet[]) => { const i = s.findIndex((x) => x.k === k && x.id === id); return i >= 0 ? s.slice(0, i + 1) : [...s, { k, id }]; };
 const ASKED = 'semtdas.konum';
 const asked = () => { try { return localStorage.getItem(ASKED) === '1'; } catch { return false; } };
@@ -129,17 +130,19 @@ export function App({ api }: { api: Backend }) {
   else body = (
     <AppCtx.Provider value={ctx}>
       {checkin ? <Plate active title={checkin.name} sub={<>{left(checkin.expires_at, now)} kaldı</>}><button type="button" className="ayril" onClick={() => setLeaving(true)}>Ayrıl</button></Plate>
-        : <Plate title={place.neighborhood ?? place.city ?? ''} sub={[place.district, place.city].filter(Boolean).join(', ')} />}
+        : <Plate title={place.neighborhood ?? place.city ?? ''} sub={[place.district, place.city].filter(Boolean).join(', ')} onOpen={place.neighborhood ? () => setStack(push('mahalle')) : undefined} />}
       <main>{tab === 'kesfet' && <Discover />}{tab === 'checkin' && <Places />}{tab === 'sohbet' && <Matches list={matches} status={status} />}{tab === 'profil' && <MeScreen />}</main>
       <nav aria-label="Ana menü">{([['kesfet', 'Keşfet'], ['checkin', 'Check-in'], ['sohbet', 'Sohbetler'], ['profil', 'Profil']] as [Tab, string][]).map(([k, t]) => (
         <button type="button" key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon n={k} fill={false} />{t}{k === 'sohbet' && unread > 0 && <span className="rozet" aria-label={`${unread} okunmamış`}>{unread}</span>}</button>))}</nav>
       {stack.map(({ k, id }) => {
         if (k === 'mekan') return <VenuePage key={k + id} id={id} onBack={pop} />;
         if (k === 'kisi') return <PersonPage key={k + id} id={id} onBack={pop} />;
+        if (k === 'mahalle') return <HoodPage key={k} onBack={pop} />;
         if (k === 'sehir') return <CityChat key={k} matches={matches ?? []} onSeen={loadStatus} onBack={() => { pop(); loadStatus(); }} />;
         const m = matches?.find((x) => x.id === id);
         return m && <Chat key={k + id} match={m} onBack={() => setStack((s) => s.filter((x) => !(x.k === 'sohbet' && x.id === id)))} onChange={loadMatches} />;
       })}
+      {!!me.notices?.length && <NoticeSheet list={me.notices} onSeen={() => setMe({ ...me, notices: [] })} />}
       {leaving && <Confirm title="Check-in bitsin mi?" text="Aynı yerdekiler seni artık önde görmez. İstersen yeniden check-in yapabilirsin." action="Check-in’i bitir" onClose={() => setLeaving(false)}
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);

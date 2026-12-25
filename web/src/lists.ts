@@ -22,3 +22,4 @@ export const BADGES: { name: string; text: string; stat: import('./types').Stats
   { name: 'Eleştirmen', text: '10 mekâna puan', stat: 'rated', need: 10 }, { name: 'Fotoğrafçı', text: '10 mekân fotoğrafı', stat: 'photos', need: 10 },
   { name: 'Erkenci', text: 'Sabah 9’dan önce 3 kez', stat: 'mornings', need: 3 }, { name: 'Gece kuşu', text: '22’den sonra 3 kez', stat: 'nights', need: 3 },
 ];
+export const REPORT_KIND: Record<string, string> = { user: 'Profil', venue: 'Mekân', venue_photo: 'Mekân fotoğrafı', comment: 'Yorum', message: 'Mesaj', city_message: 'Şehir sohbeti' };

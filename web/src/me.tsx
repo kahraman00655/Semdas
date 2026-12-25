@@ -3,7 +3,9 @@ import { textOf } from './errors';
 import { DetailsForm, missing } from './details';
 import { FiltersPage, filterText } from './filters';
 import { ProfileForm } from './profile-form';
+import { REPORT_KIND } from './lists';
 import { SafetyPage } from './safety';
+import { ReportsPage, useInvite } from './hood';
 import { VERIFY, Verified, VerifyPage, VerifyQueue } from './verify';
 import { HistoryPage, LookPage, modeText, StatusSheet, useExport, VisibilityPage } from './settings';
 import type { Report } from './types';
@@ -14,7 +16,7 @@ export const Legal = ({ page, onBack }: { page: string; onBack(): void }) => <Pa
 
 export function MeScreen() {
   const { me, api, call, setMe, toast, openPerson, place } = useApp();
-  const [view, setView] = useState(''); const p = me.profile!; const save = useExport(); const steps = missing(p), gaps = steps.filter((x) => !x[1]);
+  const [view, setView] = useState(''); const p = me.profile!; const save = useExport(); const invite = useInvite(); const steps = missing(p), gaps = steps.filter((x) => !x[1]);
   const Row = ({ to, children }: { to: string; children: React.ReactNode }) => <li><button type="button" onClick={() => setView(to)}><span className="orta">{children}</span><Icon n="ileri" size={18} /></button></li>;
   const remove = async () => {
     try {
@@ -39,14 +41,15 @@ export function MeScreen() {
           <input type="checkbox" role="switch" checked={!!me.hide_checkins} onChange={async (e) => { const on = e.target.checked; setMe({ ...me, hide_checkins: on }); try { await call('set_hide_checkins', { p_hide: on }); } catch (x) { setMe({ ...me, hide_checkins: !on }); toast(textOf(x)); } }} /></label></li>
         {me.filters && <li><button type="button" onClick={() => setView('tercih')}><span className="orta"><b>Keşfet tercihleri</b><small>{filterText(me.filters)}</small></span><Icon n="ileri" size={18} /></button></li>}
         {me.moderator && <><Row to="moderasyon"><b>Şikayetleri incele</b></Row><Row to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
-        <Row to="guven"><b>Güvenli buluşma</b></Row><Row to="engel"><b>Engellediklerim</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
+        <Row to="guven"><b>Güvenli buluşma</b></Row><Row to="engel"><b>Engellediklerim</b></Row><Row to="sikayetlerim"><b>Şikayetlerim ve sonuçları</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
+        <li><button type="button" onClick={invite}><span className="orta"><b>Arkadaşını çağır</b><small>Şehrin kalabalıklaşsın</small></span></button></li>
         <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Hakkında tuttuğumuz her şey, tek dosyada</small></span></button></li>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
       </ul>
       {view === 'duzenle' && <Page title="Profili düzenle" onBack={() => setView('')}><div className="ic"><ProfileForm api={api} me={me} onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
       {view === 'onay' && <VerifyPage onBack={() => setView('')} />}{view === 'onaylar' && <VerifyQueue onBack={() => setView('')} />}
-      {view === 'plan' && <StatusSheet onClose={() => setView('')} />}{view === 'gecmis' && <HistoryPage onBack={() => setView('')} />}{view === 'gorunurluk' && <VisibilityPage onBack={() => setView('')} />}{view === 'gorunum' && <LookPage onBack={() => setView('')} />}{view === 'guven' && <SafetyPage onBack={() => setView('')} />}
+      {view === 'plan' && <StatusSheet onClose={() => setView('')} />}{view === 'gecmis' && <HistoryPage onBack={() => setView('')} />}{view === 'gorunurluk' && <VisibilityPage onBack={() => setView('')} />}{view === 'gorunum' && <LookPage onBack={() => setView('')} />}{view === 'sikayetlerim' && <ReportsPage onBack={() => setView('')} />}{view === 'guven' && <SafetyPage onBack={() => setView('')} />}
       {view === 'tercih' && <FiltersPage onBack={() => setView('')} />}
       {view === 'ayrinti' && <Page title="Profil ayrıntıları" onBack={() => setView('')}><div className="ic"><DetailsForm onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
       {view in LEGAL && <Legal page={view} onBack={() => setView('')} />}
@@ -65,7 +68,6 @@ function Blocked({ onBack }: { onBack(): void }) {
     <ul className="liste ic">{list.map((b) => <li key={b.id}><div className="satir"><span className="orta"><b>{b.name}</b></span><Button kind="ikincil" onClick={async () => { try { await call('unblock_user', { p_user: b.id }); reload(); } catch (e) { toast(textOf(e)); } }}>Engeli kaldır</Button></div></li>)}</ul>}</Page>;
 }
 
-const KIND: Record<string, string> = { user: 'Profil', venue: 'Mekân', venue_photo: 'Mekân fotoğrafı', comment: 'Yorum', message: 'Mesaj', city_message: 'Şehir sohbeti' };
 function Moderation({ onBack }: { onBack(): void }) {
   const { call, toast, api } = useApp();
   const [list, reload, , failed] = useLoad<Report[]>(() => call('mod_queue'), []);
@@ -76,7 +78,7 @@ function Moderation({ onBack }: { onBack(): void }) {
     setBan(null); reload();
   };
   return <Page title="Şikayetler" onBack={onBack}>{failed ? <Failed text={failed} onRetry={reload} /> : !list ? <Loading /> : !list.length ? <Empty title="Bekleyen şikayet yok" text="Yeni şikayetler burada görünür." /> : <div className="ic">{list.map((r) => (
-    <div className="sikayet" key={r.id}><b>{KIND[r.kind]}: {reasonText(r.reason)}</b><small>{r.target_name ?? 'Bilinmiyor'}, {r.same_target} şikayet, {new Date(r.at).toLocaleString('tr-TR')}</small>
+    <div className="sikayet" key={r.id}><b>{REPORT_KIND[r.kind]}: {reasonText(r.reason)}</b><small>{r.target_name ?? 'Bilinmiyor'}, {r.same_target} şikayet, {new Date(r.at).toLocaleString('tr-TR')}</small>
       {r.details && <p>“{r.details}”</p>}
       <div className="kanit">{r.evidence?.name && <p>Ad: {r.evidence.name}</p>}{r.evidence?.job && <p>İş: {r.evidence.job}</p>}{r.evidence?.status && <p>Günün planı: {r.evidence.status}</p>}{r.evidence?.answers && <p>Cevaplar: {r.evidence.answers}</p>}{(r.evidence?.bio || r.evidence?.comment || r.evidence?.body) && <p>{r.evidence.bio ?? r.evidence.comment ?? r.evidence.body}</p>}
         {[...(r.evidence?.photos ?? []), ...(r.evidence?.path ? [r.evidence.path] : [])].map((x: string) => <React.Fragment key={x}><img src={api.photoUrl(x)} alt="Şikayet edilen fotoğraf" /><img src={api.photoUrl(x, true)} alt="Aynı fotoğrafın listelerdeki küçük hâli" /></React.Fragment>)}</div>
