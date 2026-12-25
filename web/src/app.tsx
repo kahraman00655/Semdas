@@ -70,7 +70,13 @@ export function App({ api }: { api: Backend }) {
   const active = profiled && !!place?.in_city;
   const loadMatches = useCallback(async () => { try { setMatches(await call<Match[]>('matches')); } catch { /* bir sonraki yoklamada */ } }, [call]);
   const loadStatus = useCallback(async () => { try { setStatus(await call<CityStatus>('city_status')); } catch { /* bir sonraki yoklamada */ } }, [call]);
-  useEffect(() => { if (!active) return; const all = () => { loadMatches(); loadStatus(); }; all(); const t = setInterval(() => document.visibilityState === 'visible' && all(), 15000); return () => clearInterval(t); }, [active, loadMatches, loadStatus]);
+  // Düzenli yoklama: liste değişmediyse sunucu yalnızca özet gönderir, mobil veri harcanmaz.
+  useEffect(() => {
+    if (!active) return; let tag = '';
+    const all = async () => { try { const r = await call<{ tag: string; matches?: Match[]; city: CityStatus }>('pulse', { p_tag: tag }); tag = r.tag; if (r.matches) setMatches(r.matches); setStatus(r.city); } catch { /* bir sonraki yoklamada */ } };
+    const wake = () => document.visibilityState === 'visible' && all(); all(); const t = setInterval(wake, 15000); document.addEventListener('visibilitychange', wake);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', wake); };
+  }, [active, call]);
 
   // Karşı taraf eşleşmeyi kaldırırsa açık sohbet yığından da çıksın.
   useEffect(() => { if (matches) setStack((s) => (s.every((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)) ? s : s.filter((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)))); }, [matches]);

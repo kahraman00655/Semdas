@@ -671,6 +671,13 @@ test('keşfet: eşit yakınlıkta seni beğenen önce gelir ama işaretlenmez', 
   const cards = await rpc(me, 'discover'); expect(cards.map((c: any) => c.id)).toEqual([eski, yeni]); expect(Object.keys(cards[0]).sort()).toEqual(Object.keys(cards[1]).sort()); expect(JSON.stringify(cards)).not.toContain('liked');
 });
 
+test('nabız: liste değişmediyse yalnızca özet döner', async () => {
+  const a = await user('Nabız', CAFE), b = await user('Atım', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
+  const one = await rpc(a, 'pulse', '$1', ['']); expect(one.matches.length).toBe(1); expect(one.city).toMatchObject({ unread: 0 });
+  const two = await rpc(a, 'pulse', '$1', [one.tag]); expect(two.matches).toBeUndefined(); expect(two.tag).toBe(one.tag);
+  await rpc(b, 'send_message', '$1,$2', [m, 'selam']); const three = await rpc(a, 'pulse', '$1', [one.tag]); expect(three.matches[0]).toMatchObject({ unread: 1, my_turn: true });
+});
+
 test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
   const a = await user('Temiz', CAFE), b = await user('Pak', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
   const send = (t: string) => rpc(a, 'send_message', '$1,$2', [m, t]), eski = await send('eski söz'), yeni = await send('yeni söz');

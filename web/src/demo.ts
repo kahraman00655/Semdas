@@ -177,6 +177,7 @@ export class Demo implements Backend {
         setTimeout(() => { if (m.log.filter((x) => x.mine).length === 2) { g.their_reaction = '❤️'; g.rev = ++this.n; } if (next) m.log.push(this.msg(false, next)); }, 1800);
         return { ...g };
       }
+      case 'pulse': { const matches = await this.rpc('matches'), tag = JSON.stringify(matches); return { tag, city: await this.rpc('city_status'), ...(tag === a.p_tag ? {} : { matches }) }; }
       case 'ask_question': {
         this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match'), p = people.find((x) => x.id === m.user_id)!;
         if (m.log.some((x) => x.mine && x.question && !x.question.theirs)) fail('question_open'); if (a.p_question.trim().length < 5) fail('bad_question');
