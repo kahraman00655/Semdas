@@ -34,9 +34,9 @@ Aktarımda şifreli: evet. Kullanıcı silme isteyebilir: evet. Üçüncü taraf
 | Ad, e-posta, kullanıcı kimliği, doğum tarihi | Evet, zorunlu | Uygulama işlevi, hesap yönetimi |
 | Fotoğraflar | Evet, zorunlu | Uygulama işlevi |
 | Cinsiyet ve kimleri görmek istediği (Google formunda "Cinsel yönelim" ve "Diğer bilgiler") | Evet, isteğe bağlı, açık rızayla | Uygulama işlevi |
-| İş, ilgi alanları, ne aradığı, kısa cevaplar | Evet, isteğe bağlı | Uygulama işlevi |
-| Uygulama içi mesajlar (özel ve şehir sohbeti) | Evet | Uygulama işlevi, güvenlik |
-| Yorum, puan, check-in | Evet, isteğe bağlı | Uygulama işlevi |
+| İş, ilgi alanları, ne aradığı, kısa cevaplar, günün planı | Evet, isteğe bağlı | Uygulama işlevi |
+| Uygulama içi mesajlar (özel ve şehir sohbeti, tepkiler, beğeni notu, buluşma önerisi) | Evet | Uygulama işlevi, güvenlik |
+| Yorum, puan, check-in, kaydedilen mekânlar | Evet, isteğe bağlı | Uygulama işlevi |
 
 Arka plan konumu istenmez; ek konum beyanı gerekmez.
 
@@ -60,13 +60,19 @@ Aynı mekânda ya da aynı mahallede check-in yapanlar keşfette en önde çıka
 O an şehirde olan herkesin yazabildiği tek oda. @ ile kişileri etiketle, profillerine bak. Mesajlar 24 saat sonra silinir.
 
 KARŞILIKLI BEĞENİDE ÖZEL SOHBET
-İkiniz de beğenirse özel sohbet açılır. Eşleşmediğin kimse sana özelden yazamaz.
+İkiniz de beğenirse özel sohbet açılır. Eşleşmediğin kimse sana özelden yazamaz. Beğenine not ekleyebilir, mesaja tepki verebilir, yazdığını geri alabilirsin.
+
+BULUŞMAYI KONUŞMADA AYARLA
+Mekânı ve saati seç, öner. Kabul edilince buluşma bilgisini tek dokunuşla bir yakınınla paylaş.
+
+BUGÜN NE YAPIYORSUN?
+Planını yaz, 24 saat görünsün: "Akşam sahilde yürüyüş, eşlik eden?"
 
 MEKÂNLARI PUANLA
 Check-in yaparken 1-5 yıldız ver, en fazla 3 fotoğraf ve kısa bir yorum ekle.
 
 KONUMUN SENDE KALIR
-Tam konumun kimseye gösterilmez; yalnızca "aynı mahallede" ya da "2-5 km uzakta" gibi yaklaşık bilgi görünür. Uygulama kapalıyken konumun alınmaz. Check-in'lerini tek dokunuşla gizleyebilirsin.
+Tam konumun kimseye gösterilmez; yalnızca "aynı mahallede" ya da "2-5 km uzakta" gibi yaklaşık bilgi görünür. Uygulama kapalıyken konumun alınmaz. Check-in'lerini tek dokunuşla gizleyebilir, gizli gezebilir ya da mola verebilirsin.
 
 Her profil, mesaj, yorum ve fotoğraf şikayet edilebilir. 18 yaş ve üzeri içindir.
 

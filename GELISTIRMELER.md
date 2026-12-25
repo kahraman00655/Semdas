@@ -1,0 +1,60 @@
+# Geliştirmeler
+
+## 25-26 Aralık 2026
+
+Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
+
+### Sohbet
+1. **Sıra sende.** Yanıtını bekleyen sohbetler listenin başında ayrı grupta. Hinge benzer bir özellikle yanıtsız kalan sohbetlerin azaldığını açıkladı. [1] [2]
+2. **Konuşma konuları.** Boş sohbette karşı tarafın profilinden üç konu görünür. Hazır cümle verilmez: araştırma, kişinin kendi sözünün daha iyi karşılandığını söylüyor. [3]
+3. **Beğeniye not.** En fazla 140 karakter; eşleşene kadar kimse görmez, eşleşince ilk mesaj olur. [3]
+4. **Tepki.** Altı emoji.
+5. **Mesajı geri alma.** 10 dakika. Metin, "yaz, incit, sil" kaçışını önlemek için 30 gün yalnızca şikayet incelemesinde kullanılır.
+6. **Eski mesajlar ve gün başlıkları.** Son 50 mesaj açılır, eskiler istenince gelir.
+7. **Şehir sohbetinde "yeni mesaj" düğmesi.** Yukarıda okurken ekran zıplamaz.
+
+### Güvenlik
+8. **"Emin misin?"** Kırıcı olabilecek sözde bir kez sorar; karar yine kişide. Tinder benzer uyarının kötü dili azalttığını açıkladı. [4]
+9. **"Bu mesaj seni rahatsız etti mi?" ve para uyarısı.** Alıcıya şikayet yolunu gösterir; para, IBAN ve kripto geçen mesajda uyarır. [4] [5]
+10. **Buluşma önerisi.** Mekân ve saat seçilir; kabul, ret ve iptal iki tarafta da görünür.
+11. **Yakınımla paylaş ve Güvenli buluşma sayfası.** 112, ALO 183, KADES. [6]
+
+### Profil ve keşfet
+12. **Görünürlük.** Açık, Gizli gezinme, Mola. [7]
+13. **Günün planı.** 24 saatlik kısa yazı, kartta ve profilde.
+14. **Fotoğraf sırası.** Sürüklemeden, düğmeyle; ilk fotoğraf "Ana fotoğraf". Profil 3 fotoğrafa yönlendirir. [8] [9]
+
+### Mekân ve kayıt
+15. **Mekân süzgeci.** Yakın, şu an hareketli, en iyi puanlı; türe göre.
+16. **Gitmek istediklerim.**
+17. **Check-in geçmişim.** Tek tek silinebilir.
+18. **Rozetler.** Yalnızca kişi kendisi görür. Kaçırınca bozulan "seri" bilerek yok.
+19. **Verilerimi indir.** KVKK kopyası, tek dosya.
+
+### Tema
+20. **Koyu tema.** Telefonla aynı, açık ya da koyu.
+21. **Beş tabela rengi.**
+22. **Titreşim, eşleşme kutlaması, açılış ekranı.** Titreşim izin istemez; telefonda "hareketi azalt" açıksa kutlama oynamaz.
+
+### Hız, erişilebilirlik, bakım
+23. **Listelerde küçük fotoğraf**, sıradaki kartların fotoğrafı önden yüklenir.
+24. **Büyük yazı.** Telefonun yazı boyutu %150'ye kadar uygulanır; kart fotoğrafı kaybolmaz.
+25. **Ekran taraması.** `tests/ekran.py` her ekranda taşma, düşük kontrast, adsız ve küçük düğme arar; iki temada ve büyük yazıda çalışır.
+26. **Gizlilik süreleri kendiliğinden uygulanır.** Saat başı temizlik; 30 gün açılmayan hesabın son konumu da silinir.
+
+### Bilerek eklenmeyenler
+- **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
+- **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.
+- **Hazır sohbet cümleleri ve otomatik mesaj.**
+
+### Kaynaklar
+[1] https://techcrunch.com/2017/12/20/dating-app-hinge-rolls-out-a-new-feature-to-reduce-ghosting
+[2] https://hinge.co/press/your-turn-limits
+[3] https://hinge.co/newsroom/convo-starters
+[4] https://mtch.com/?p=514
+[5] ABD Federal Ticaret Komisyonu, tanışma dolandırıcılığı uyarıları (ftc.gov)
+[6] Bumble "Share Date" haberi, TechCrunch, 17 Mart 2025
+[7] https://bumble.com/safety
+[8] Psychology Today, fotoğraf sayısı ve eşleşme
+[9] https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements
+[10] Hoyle ve ark., CHI 2017, "Was my message read?"

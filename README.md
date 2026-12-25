@@ -61,8 +61,15 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Etiketleme | Mesaj başına 3 kişi; yalnızca odada yazmış ya da eşleştiğin, şehirdeki kişiler |
 | Profil görme | Aynı şehirdekiler ve eşleştiğin kişiler |
 | Keşfet tercihleri | Cinsiyet ve yaş aralığı iki taraflı uygulanır; cinsiyet/tercih açık rıza olmadan kaydedilmez, kimseye gösterilmez |
-| Geçmeyi geri alma | 10 dakika içinde |
+| Geçmeyi ya da mesajı geri alma | 10 dakika içinde; geri alınan metin şikayet için 30 gün saklanır |
+| Beğeniye not | En fazla 140 karakter; eşleşene kadar kimse görmez, sonra ilk mesaj olur |
+| Buluşma önerisi | Şehirdeki bir mekân, 30 gün içinde bir saat; kişi başına yanıt bekleyen en fazla 3 öneri |
+| Görünürlük | Açık, Gizli gezinme (yalnızca beğendiklerin görür), Mola |
+| Günün planı | 80 karakter, 24 saat; bağlantı, telefon ve IBAN engelli |
+| Rozet ve geçmiş | Yalnızca kişinin kendisi görür |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
+
+Saklama süreleri (30 gün, 24 saat, 12 ay) saat başı çalışan `private.sweep()` ile uygulanır. Kurulum bunu pg_cron ile kendisi zamanlar; Supabase'de **Integrations > Cron** altında `semtdas-temizlik` işini görmüyorsan pg_cron'u açıp kurulumdaki son bloğu yeniden çalıştır.
 
 Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbir uygulamada yüzde yüz kanıt değildir. Sonraki adım Play Integrity API'dir.
 
@@ -72,6 +79,7 @@ Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbi
     bun test tests/             # sunucu kuralları
     bun tests/server.ts &       # yerel sunucu
     python3 tests/e2e.py        # iki kullanıcıyla uçtan uca deneme
+    python3 tests/ekran.py koyu 1.3   # her ekran: taşma, kontrast, küçük düğme (tema, yazı ölçeği)
     cd web && bun install && bun run build   # arayüz -> app/src/main/assets/www
 
 Arayüzü değiştirince derleyip `app/src/main/assets/www` klasörünü de gönder.
