@@ -631,6 +631,20 @@ test('mekân süzgeci, kaydetme, geçmiş, silme, sayaçlar ve veri dökümü', 
   expect((await rpc(a, 'venue', '$1', [cafe])).rating_count).toBe(1);
 });
 
+test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
+  const a = await user('Temiz', CAFE), b = await user('Pak', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
+  const send = (t: string) => rpc(a, 'send_message', '$1,$2', [m, t]), eski = await send('eski söz'), yeni = await send('yeni söz');
+  for (const g of [eski, yeni]) await rpc(a, 'unsend_message', '$1', [g.id]);
+  await sql(`update private.messages set unsent_at = now() - interval '31 days' where id = $1`, [eski.id]);
+  await rpc(a, 'set_status', '$1', ['Sahilde yürüyüş']); await rpc(b, 'set_status', '$1', ['Kahve molası']); await sql(`update private.profiles set status_until = now() - interval '1 minute' where id = $1`, [b]);
+  await sql(`update private.presence set updated_at = now() - interval '31 days' where user_id = $1`, [b]);
+  await sql('select private.sweep()');
+  expect((await sql('select unsent_body from private.messages where id = any($1::bigint[]) order by id', [`{${eski.id},${yeni.id}}`])).map((x) => x.unsent_body)).toEqual([null, 'yeni söz']);
+  expect((await sql('select status from private.profiles where id = any($1::uuid[]) order by status nulls last', [`{${a},${b}}`])).map((x) => x.status)).toEqual(['Sahilde yürüyüş', null]);
+  expect((await sql('select user_id from private.presence where user_id = any($1::uuid[])', [`{${a},${b}}`])).map((x) => x.user_id)).toEqual([a]);
+  expect((await sql(`select count(*)::int n from private.presence p join private.cities c on c.id = p.city_id where c.is_demo`))[0].n).toBeGreaterThan(0);
+  await ping(b, CAFE); expect((await rpc(b, 'matches')).length).toBe(1);
+});
 test('yeni fonksiyonlar girişsiz çağrılamaz ve her public fonksiyon kapalı listede', async () => {
   const open = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute') or not p.prosecdef or p.proconfig is null)`);
   expect(open).toEqual([]);
