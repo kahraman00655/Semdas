@@ -90,4 +90,6 @@ Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbi
 
 Arayüzü değiştirince derleyip `app/src/main/assets/www` klasörünü de gönder.
 
+Mağaza görselleri: `python3 scripts/magaza-gorselleri.py` (yerel sunucu açıkken).
+
 Yazı tipleri: Anton ve Fira Sans (SIL OFL). Mekân verisi: © OpenStreetMap katkıcıları (ODbL).

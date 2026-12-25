@@ -81,4 +81,4 @@ Her profil, mesaj, yorum ve fotoğraf şikayet edilebilir. 18 yaş ve üzeri iç
 
 ## Görseller
 
-`simge-512.png`, `one-cikan-1024x500.png`, `ekran-1` ... `ekran-6` (1080x1920). Kişiler çizimdir, gerçek insan değildir.
+`simge-512.png`, `one-cikan-1024x500.png`, `ekran-1` ... `ekran-8` (1080x1920). Kişiler çizimdir, gerçek insan değildir.

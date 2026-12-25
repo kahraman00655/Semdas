@@ -129,7 +129,7 @@ export function App({ api }: { api: Backend }) {
       <Button onClick={() => { setPlace(null); refreshPlace(); }}>Konumumu yenile</Button><Button kind="duz" onClick={() => setAccount(true)}>Hesabım</Button></div>);
   else body = (
     <AppCtx.Provider value={ctx}>
-      {checkin ? <Plate active title={checkin.name} sub={<>{left(checkin.expires_at, now)} kaldı</>}><button type="button" className="ayril" onClick={() => setLeaving(true)}>Ayrıl</button></Plate>
+      {checkin ? <Plate active title={checkin.name} onOpen={() => setStack(checkin.venue_id ? push('mekan', checkin.venue_id) : push('mahalle'))} sub={<>{left(checkin.expires_at, now)} kaldı</>}><button type="button" className="ayril" onClick={() => setLeaving(true)}>Ayrıl</button></Plate>
         : <Plate title={place.neighborhood ?? place.city ?? ''} sub={[place.district, place.city].filter(Boolean).join(', ')} onOpen={place.neighborhood ? () => setStack(push('mahalle')) : undefined} />}
       <main>{tab === 'kesfet' && <Discover />}{tab === 'checkin' && <Places />}{tab === 'sohbet' && <Matches list={matches} status={status} />}{tab === 'profil' && <MeScreen />}</main>
       <nav aria-label="Ana menü">{([['kesfet', 'Keşfet'], ['checkin', 'Check-in'], ['sohbet', 'Sohbetler'], ['profil', 'Profil']] as [Tab, string][]).map(([k, t]) => (
