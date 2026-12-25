@@ -44,7 +44,7 @@ export class Demo implements Backend {
   private seen = new Set<string>(); private blocked = new Set<string>();
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
   private filters: Filters = { gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false };
-  private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private saved = new Set<string>(['v4']); private past: any[] = [];
+  private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private onay: null | 'pending' | 'approved' | 'rejected' | 'stale' = null; private saved = new Set<string>(['v4']); private past: any[] = [];
   private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
@@ -56,7 +56,7 @@ export class Demo implements Backend {
     { id: 'v3', name: 'Lokanta Yedi', category: 'restoran', lat: 0.0487, lon: 0.0515, r: 80, photos: [], log: [this.v('p5', 'Zeynep', 5, 'Öğle menüsü her gün değişiyor.', -1, 6)] },
     { id: 'v4', name: 'Sahne Sinema', category: 'kultur', lat: 0.0540, lon: 0.0477, r: 80, photos: [{ id: 3, path: 'demo/sinema.svg', user_id: 'p3' }], log: [this.v('p3', 'Selin', 5, 'Eski salon, yeni ses sistemi.', -1, 2)] },
   ];
-  private msg(mine: boolean, body: string): Message { const id = ++this.n; return { id, rev: id, mine, kind: 'text', body, at: new Date().toISOString(), gone: false, my_reaction: null, their_reaction: null, meetup: null }; }
+  private msg(mine: boolean, body: string): Message { const id = ++this.n; return { id, rev: id, mine, kind: 'text', body, at: new Date().toISOString(), gone: false, my_reaction: null, their_reaction: null, meetup: null, question: null }; }
   private v(user_id: string, name: string, rating: number | null, comment: string | null, hours: number, days_ago = 0) {
     return { id: 'c' + Math.random().toString(36).slice(2), user_id, name, rating, comment, until: hours > 0 ? Date.now() + hours * 36e5 : 0, days_ago };
   }
@@ -69,6 +69,9 @@ export class Demo implements Backend {
   async signOut() { this.in = false; dispatchEvent(new Event('semtdas:out')); }
   async upload(_u: string, f: Blob) { const k = `local/${++this.n}`; this.files.set(k, URL.createObjectURL(f)); return k; }
   async removeFiles() {}
+  async uploadSelfie() { return 'demo/x.jpg'; }
+  async selfieUrl(p: string) { return p; }
+  async removeSelfies() {}
   photoUrl(p: string) { return this.files.get(p) ?? p; }
   /** Önizlemede doğrudan içeriden başlamak için. */
   enter() {
@@ -83,7 +86,7 @@ export class Demo implements Backend {
     const d = meters(SPOTS[spot], v), last = new Map<string, number>();
     for (const c of v.log) if (c.rating && !last.has(c.user_id)) last.set(c.user_id, c.rating);
     const r = [...last.values()];
-    return { id: v.id, saved: this.saved.has(v.id), name: v.name, category: v.category, neighborhood: 'Çınaraltı', distance_m: d, here: d <= v.r,
+    return { id: v.id, lat: 39.0501, lon: 30.05, saved: this.saved.has(v.id), name: v.name, category: v.category, neighborhood: 'Çınaraltı', distance_m: d, here: d <= v.r,
       rating: r.length ? Math.round((r.reduce((a, b) => a + b) / r.length) * 10) / 10 : null, rating_count: r.length,
       active_count: v.log.filter((c) => c.until > Date.now()).length };
   }
@@ -92,7 +95,7 @@ export class Demo implements Backend {
   private mineFull() { const v = this.venues.flatMap((x) => x.log).filter((c) => c.user_id === 'me'); return this.profile && { ...this.profile, gender: this.filters.show_gender ? this.filters.gender : null, common: [], venues: this.mini(this.profile.fav), stats: { checkins: v.length, rated: v.filter((c) => c.rating).length } }; }
   private near(p: (typeof people)[number]): Card {
     const c = this.checkin, venue = !!c?.venue_id && c.venue_id === p.venue, hood = !!c && p.hood;
-    return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood, job: more[p.id]!.job, status: more[p.id]!.status, interests: more[p.id]!.interests, common: this.details(more[p.id]!).common,
+    return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood, job: more[p.id]!.job, status: more[p.id]!.status, verified: ['p1', 'p3', 'p5'].includes(p.id), interests: more[p.id]!.interests, common: this.details(more[p.id]!).common,
       proximity: venue ? 'Aynı mekânda' : hood ? 'Aynı mahallede' : p.proximity || '2 km’den yakın' };
   }
 
@@ -103,7 +106,7 @@ export class Demo implements Backend {
     const until = () => new Date(Date.now() + 3 * 36e5).toISOString();
     const endVisit = () => { for (const v of this.venues) for (const c of v.log) if (c.user_id === 'me') c.until = 0; };
     switch (fn) {
-      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, visibility: this.visibility, filters: this.filters, checkin: this.checkin };
+      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, visibility: this.visibility, verify: { open: true, status: this.onay }, filters: this.filters, checkin: this.checkin };
       case 'save_profile': {
         if (!a.p_photos?.length) fail('photo_required');
         const birth = this.profile?.birth_date ?? a.p_birth_date, t = new Date(), b = new Date(birth);
@@ -154,7 +157,7 @@ export class Demo implements Backend {
         const had = this.matches.find((m) => m.user_id === a.p_to); if (had) return { matched: true, match_id: had.id };
         const p = people.find((x) => x.id === a.p_to)!;
         if (!a.p_like || p.id === 'p4' || p.id === 'p6') return { matched: false, match_id: null };
-        const m = { id: 'm' + p.id, user_id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, created_at: new Date().toISOString(), unread: 0, last: null, my_turn: false, log: [] as Message[], readTo: 0 };
+        const m = { id: 'm' + p.id, user_id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, created_at: new Date().toISOString(), unread: 0, last: null, my_turn: false, news: false, log: [] as Message[], readTo: 0 };
         if (a.p_note) m.log.push(this.msg(true, a.p_note));
         this.matches.unshift(m); return { matched: true, match_id: m.id };
       }
@@ -166,7 +169,7 @@ export class Demo implements Backend {
       case 'send_message': case 'propose_meetup': {
         this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match'), p = people.find((x) => x.id === m.user_id)!;
         if (fn === 'propose_meetup') {
-          const v = find(a.p_venue), g = this.msg(true, 'Buluşma önerisi: ' + v.name); g.kind = 'meetup'; g.meetup = { venue_id: v.id, venue: v.name, category: v.category, neighborhood: 'Çınaraltı', starts_at: a.p_at, status: 'open' }; m.log.push(g);
+          const v = find(a.p_venue), g = this.msg(true, 'Buluşma önerisi: ' + v.name); g.kind = 'meetup'; g.meetup = { venue_id: v.id, venue: v.name, category: v.category, neighborhood: 'Çınaraltı', lat: 39.0501, lon: 30.05, starts_at: a.p_at, status: 'open' }; m.log.push(g);
           setTimeout(() => { if (g.meetup!.status === 'open') { g.meetup = { ...g.meetup!, status: 'accepted' }; g.rev = ++this.n; m.log.push(this.msg(false, 'Olur, orada görüşürüz!')); } }, 2500); return { ...g };
         }
         const g = this.msg(true, a.p_body.trim()); m.log.push(g);
@@ -174,6 +177,18 @@ export class Demo implements Backend {
         setTimeout(() => { if (m.log.filter((x) => x.mine).length === 2) { g.their_reaction = '❤️'; g.rev = ++this.n; } if (next) m.log.push(this.msg(false, next)); }, 1800);
         return { ...g };
       }
+      case 'ask_question': {
+        this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match'), p = people.find((x) => x.id === m.user_id)!;
+        if (m.log.some((x) => x.mine && x.question && !x.question.theirs)) fail('question_open'); if (a.p_question.trim().length < 5) fail('bad_question');
+        const g = this.msg(true, a.p_question.trim()); g.kind = 'question'; g.question = { mine: a.p_answer.trim(), theirs: null, answered: false }; m.log.push(g);
+        const o = /^(.+?) m[ıiuü], (.+?) m[ıiuü]\?$/.exec(g.body), first = o?.[1];
+        setTimeout(() => { g.question = { mine: g.question!.mine, theirs: first ?? (p.id === 'p1' ? 'Zor soru. Sanırım parkın arka kapısı.' : 'Bunu yüz yüze anlatayım.'), answered: true }; g.rev = ++this.n; }, 3000); return { ...g };
+      }
+      case 'answer_question': { const g = this.matches.flatMap((x) => x.log).find((x) => x.id === a.p_message) ?? fail('not_found'); g.question = { ...g.question!, mine: a.p_answer.trim(), theirs: 'Kahve' }; g.rev = ++this.n; return { ...g }; }
+      case 'start_verification': return { gesture: Math.floor(Math.random() * 6) };
+      case 'submit_verification': this.onay = 'pending'; setTimeout(() => { if (this.onay === 'pending') this.onay = 'approved'; }, 4000); return null;
+      case 'cancel_verification': this.onay = null; return [];
+      case 'mod_verifications': return [];
       case 'react': case 'unsend_message': case 'answer_meetup': {
         const g = this.matches.flatMap((x) => x.log).find((x) => x.id === a.p_message) ?? fail('not_found');
         if (fn === 'react') g.my_reaction = a.p_emoji; else if (fn === 'unsend_message') { g.body = 'Mesaj geri alındı'; g.gone = true; g.my_reaction = g.their_reaction = null; } else g.meetup = { ...g.meetup!, status: a.p_answer };

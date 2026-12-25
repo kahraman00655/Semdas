@@ -42,6 +42,15 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 25. **Ekran taraması.** `tests/ekran.py` her ekranda taşma, düşük kontrast, adsız ve küçük düğme arar; iki temada ve büyük yazıda çalışır.
 26. **Gizlilik süreleri kendiliğinden uygulanır.** Saat başı temizlik; 30 gün açılmayan hesabın son konumu da silinir.
 
+### İkinci tur
+27. **Soru oyunu.** Soran kendi cevabını da yazar, cevaplar ikisi de yazınca açılır; aynı cevabı verince kutlar. 20 hazır soru ya da kendi sorun. Bumble aynı yöntemle iyi sohbet oranının arttığını söylüyor. [11] [12]
+28. **Fotoğraf onayı.** İstenen pozla özçekim, moderatör gözle karşılaştırır, yüz tanıma yok. Onaydan sonra yeni fotoğraf eklenirse işaret düşer. Tinder onaylı genç kullanıcılarda daha çok eşleşme bildirdi. [13]
+29. **Haber çubuğu.** Uygulama açıkken başka ekrandaysan yeni mesaj, eşleşme, kabul edilen buluşma ve açılan cevaplar üstte görünür.
+30. **Yol tarifi ve takvime ekle.** Mekân sayfasında ve kesinleşen buluşmada.
+31. **Yarım mesaj kaybolmaz.** Sohbetten çıkıp dönünce yazdığın durur.
+32. **Simge kısayolları.** Uygulama simgesine basılı tutunca Check-in ve Sohbetler.
+33. **Keşfet sıralaması.** Eşit yakınlıkta seni beğenmiş olan önce gelir; kim olduğu söylenmez.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.
@@ -58,3 +67,6 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 [8] Psychology Today, fotoğraf sayısı ve eşleşme
 [9] https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements
 [10] Hoyle ve ark., CHI 2017, "Was my message read?"
+[11] https://bumble.com/the-buzz/bumble-question-game
+[12] https://www.thedrum.com/news/2023/01/23/bumble-partners-with-netflix-help-users-connect-over-their-favorite-tv-shows
+[13] https://mtch.com/?p=1304

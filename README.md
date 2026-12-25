@@ -43,7 +43,7 @@ Uygulamada hesabını aç, sonra SQL Editor'de:
 
     insert into private.moderators select id from auth.users where email = 'senin@adresin.com';
 
-Profil sekmesinde "Şikayetleri incele" görünür.
+Profil sekmesinde "Şikayetleri incele" ve "Fotoğraf onaylarını incele" görünür. Fotoğraf onayı, en az bir moderatör olunca kullanıcılara açılır.
 
 ## Kurallar nerede
 
@@ -66,6 +66,8 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Buluşma önerisi | Şehirdeki bir mekân, 30 gün içinde bir saat; kişi başına yanıt bekleyen en fazla 3 öneri |
 | Görünürlük | Açık, Gizli gezinme (yalnızca beğendiklerin görür), Mola |
 | Günün planı | 80 karakter, 24 saat; bağlantı, telefon ve IBAN engelli |
+| Soru oyunu | Soran kendi cevabını da yazar; cevaplar ikisi de yazınca açılır; aynı anda 1 açık soru |
+| Fotoğraf onayı | Moderatör gözle bakar; poz 15 dakika geçerli, günde 5 deneme; yeni fotoğraf eklenince işaret düşer |
 | Rozet ve geçmiş | Yalnızca kişinin kendisi görür |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
 

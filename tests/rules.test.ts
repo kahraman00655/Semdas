@@ -635,7 +635,7 @@ test('mekân süzgeci, kaydetme, geçmiş, silme, sayaçlar ve veri dökümü', 
 test('soru oyunu: cevaplar ikisi de yazınca açılır, bir kez yazılır, liste haber verir', async () => {
   const a = await user('Soran', CAFE), b = await user('Yanıtlayan', CAFE), c = await user('Yabancı', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
   const ask = (u: string, q: string, x: string) => rpc(u, 'ask_question', '$1,$2,$3', [m, q, x]), ans = (u: string, id: number, x: string) => rpc(u, 'answer_question', '$1,$2', [id, x]);
-  expect(await code(ask(a, 'Kısa', 'x'))).toBe('bad_question'); expect(await code(ask(a, 'Deniz mi, dağ mı?', ' '))).toBe('bad_answer'); expect(await code(ask(c, 'Deniz mi, dağ mı?', 'Dağ'))).toBe('no_match');
+  expect(await code(ask(a, 'Kısa', 'x'))).toBe('bad_question'); expect(await code(ask(a, 'Deniz mi, dağ mı?', ' '))).toBe('bad_reply'); expect(await code(ask(c, 'Deniz mi, dağ mı?', 'Dağ'))).toBe('no_match');
   const g = await ask(a, 'Deniz mi, dağ mı?', 'Deniz'); expect(g.question).toEqual({ mine: 'Deniz', theirs: null, answered: false });
   expect(await code(ask(a, 'Kahve mi, çay mı?', 'Çay'))).toBe('question_open');
   const [seen] = await rpc(b, 'messages', '$1', [m]); expect(seen.question).toEqual({ mine: null, theirs: null, answered: true }); expect(JSON.stringify([seen, await rpc(b, 'matches')])).not.toContain('"Deniz"');

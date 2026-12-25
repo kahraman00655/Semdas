@@ -248,7 +248,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .bulusma{width:min(290px,74vw);padding:12px;border-radius:12px;border:2px solid var(--murekkep);background:var(--kutu);color:var(--murekkep)}.bulusma .dugme{min-height:46px;padding:8px}
 .bulusma-yer{display:block;width:100%;padding:12px 14px;border-radius:7px;background:var(--mavi);color:#fff}.bulusma-yer .plaka{display:block;font-size:22px;overflow-wrap:anywhere}.bulusma-yer span{font-size:14px}
 .bulusma.accepted .bulusma-yer{background:var(--sari);color:var(--koyu)}.bulusma.declined .bulusma-yer,.bulusma.cancelled .bulusma-yer{background:var(--acik);color:var(--soluk)}
-.balon .bulusma-zaman{font-weight:700;font-size:18px;margin-top:10px}.balon .bulusma-durum{color:var(--soluk)}.bulusma>.bag{min-height:44px;color:var(--vurgu)}
+.balon .bulusma-zaman{font-weight:700;font-size:18px;margin-top:10px}.balon .bulusma-durum{color:var(--soluk)}
 .not-dugme{flex:none;display:grid;place-items:center;width:52px;height:50px;margin-top:12px;border:2px solid var(--murekkep);border-radius:8px}
 .kararlar:has(.not-dugme){grid-template-columns:1fr 52px 1.5fr;gap:10px}.begen-not{display:flex;gap:10px}.sayfa-alt .begen-not>*{margin-top:0}
 .yeni-mesaj{display:block;margin:-2px auto 10px;padding:0 18px;min-height:44px;border-radius:22px;background:var(--sari);color:var(--koyu);font-weight:700}
@@ -262,6 +262,16 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .kart-plan{display:block;margin-top:8px;padding:5px 10px;border-radius:6px;background:var(--sari);color:var(--koyu);font-weight:500;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.kart-yazi>.kart-plan{width:fit-content}
 .gizli-yazi{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ana-foto,.one-al{position:absolute;left:0;bottom:0;display:flex;align-items:center;min-height:32px;padding:0 10px;background:var(--koyu);color:#fff;font-size:14px;font-weight:500;border-radius:0 7px 0 0}.ana-foto{background:var(--sari);color:var(--koyu)}.one-al{min-height:44px;gap:4px;right:0;border-radius:0}
+
+/* soru oyunu, onay, haber */
+.soru-buyuk{padding:18px 16px;border-radius:9px;background:var(--mavi);color:#fff;text-align:center;font-size:26px;box-shadow:inset 0 0 0 4px var(--mavi),inset 0 0 0 6px #fff;overflow-wrap:anywhere}
+.soru-kart dl{margin:12px 0 0}.soru-kart dl>div{padding:6px 0}.soru-kart dl>div+div{border-top:1px solid var(--cizgi)}.soru-kart dt{font-size:14px;color:var(--soluk)}.soru-kart dd{margin:0;font-size:18px;font-weight:500;overflow-wrap:anywhere}
+.ayni{margin-top:8px;padding:8px;border-radius:6px;background:var(--sari);color:var(--koyu);font-weight:700;text-align:center}
+.onayli{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sari);color:var(--koyu)}.onayli svg{stroke-width:3.5}
+.cekim{position:relative;overflow:hidden;cursor:pointer}.cekim input{position:absolute;inset:0;opacity:0;cursor:pointer}.cekim:focus-within{outline:3px solid var(--sari);outline-offset:2px}
+.haber{position:absolute;z-index:40;left:10px;right:10px;top:calc(8px + var(--ust));display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:2px solid var(--koyu);background:#fff;color:var(--koyu);box-shadow:0 0 0 2px #fff;animation:in-asagi .25s ease-out}.haber img{flex:none;width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 25%;background:var(--koyu)}.haber small{color:var(--koyu);white-space:nowrap}@keyframes in-asagi{from{transform:translateY(-120%)}}
+.mekan-is{display:flex;flex-wrap:wrap;gap:4px 26px}.kaydet{text-decoration:none}.baglar{display:flex;flex-wrap:wrap;gap:0 22px}.baglar .bag{display:inline-flex;align-items:center;min-height:44px;color:var(--vurgu);font-size:16px}
+.liste li>button>svg:first-child{flex:none;color:var(--vurgu)}
 
 /* mekân süzgeci, geçmiş, rozet, öneriler */
 .kaydirmali{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -18px 0;padding:2px 18px}.kaydirmali::-webkit-scrollbar{display:none}.kaydirmali .cip{flex:none;white-space:nowrap}.cip.ince{border-color:transparent;background:var(--acik)}

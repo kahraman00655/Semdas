@@ -58,6 +58,9 @@ Bun.serve({ port: 8787, hostname: '127.0.0.1', async fetch(req) {
     const name = p.slice(19);
     if (name.startsWith('public/photos/')) { const f = files.get(name.slice(14)); return f ? new Response(f, { headers: { 'content-type': 'image/jpeg' } }) : new Response(null, { status: 404 }); }
     if (!uid) return err(401, 'unauthorized');
+    if (name.startsWith('authenticated/dogrulama/')) { const f = files.get(name.slice(14)); const [m] = await db.unsafe('select 1 from private.moderators where user_id = $1', [uid]); return f && (m || name.startsWith(`authenticated/dogrulama/${uid}/`)) ? new Response(f, { headers: { 'content-type': 'image/jpeg' } }) : err(400, 'not_found'); }
+    if (name === 'dogrulama' && req.method === 'DELETE') { const b: any = await req.json(); for (const x of b.prefixes) files.delete('dogrulama/' + x); return J([]); }
+    if (name.startsWith(`dogrulama/${uid}/`)) { files.set(name, new Uint8Array(await req.arrayBuffer())); return J({ Key: name }); }
     if (req.method === 'DELETE') { const b: any = await req.json(); for (const x of b.prefixes) files.delete(x); return J([]); }
     if (req.headers.get('content-type') !== 'image/jpeg' || !name.startsWith(`photos/${uid}/`)) return err(403, 'forbidden');
     files.set(name.slice(7), new Uint8Array(await req.arrayBuffer())); return J({ Key: name });
