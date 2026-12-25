@@ -45,6 +45,20 @@ do $$ declare cid bigint; begin
     join private.profiles p on p.name = x.name join private.presence s on s.user_id = p.id and s.city_id = cid order by x.n;
 end $$;
 
+-- Demo profillerinin ayrıntıları.
+update private.profiles p set job = x.job, intent = x.intent, interests = x.interests, prompts = x.prompts::jsonb
+  from (values
+    ('Defne', 'Veteriner teknikeri', 'arkadas', array['kahve','kedi','yuruyus','kitap'], '[{"q":"pazar","a":"Erken kahve, uzun yürüyüş, eve dönünce kitap."},{"q":"sor","a":"Mahalledeki kedilerin adını."}]'),
+    ('Emre', 'Yazılımcı', 'etkinlik', array['bisiklet','plak','konser','yemek'], '[{"q":"onsuz","a":"Bisikletim ve babamın plakları."}]'),
+    ('Selin', 'Mimarlık öğrencisi', 'sohbet', array['sinema','fotograf','muze','kahve'], '[{"q":"kesif","a":"Sahne Sinema’nın pazartesi gösterimleri."}]'),
+    ('Kerem', 'Aşçı', 'bakalim', array['futbol','yemek','sokak','kopek'], '[{"q":"guldur","a":"Kendi şakasına gülen insanlar."}]'),
+    ('Zeynep', 'Seramik sanatçısı', 'iliski', array['seramik','resim','yoga','tatli'], '[{"q":"kose","a":"Çınar Parkı’nda güneş alan son bank."}]'),
+    ('Can', 'Öğretmen', 'arkadas', array['kutuoyunu','satranc','kosu','dil'], '[{"q":"sor","a":"Hangi kutu oyununu getireyim diye."}]')
+  ) x(name, job, intent, interests, prompts)
+ where p.name = x.name and p.interests = '{}' and exists (select 1 from private.presence s join private.cities c on c.id = s.city_id where s.user_id = p.id and c.is_demo);
+insert into private.favorite_venues (user_id, venue_id, position)
+  select c.user_id, c.venue_id, 1 from private.checkins c join private.cities t on t.id = c.city_id where t.is_demo and c.venue_id is not null on conflict do nothing;
+
 create or replace function private.make_reviewer(p_email text) returns void language plpgsql as
 $$ declare u uuid; cid bigint; begin
      select id into u from auth.users where lower(email) = lower(p_email);

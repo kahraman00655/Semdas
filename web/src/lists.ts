@@ -1,0 +1,14 @@
+// Profil ayrıntılarındaki seçenekler. Anahtarlar sunucudakiyle (0004_profil_ayrintilari.sql) aynı olmalı.
+export const INTERESTS: Record<string, string> = {
+  kahve: 'Kahve', yuruyus: 'Yürüyüş', bisiklet: 'Bisiklet', kosu: 'Koşu', yuzme: 'Yüzme', futbol: 'Futbol', basketbol: 'Basketbol', fitness: 'Fitness', yoga: 'Yoga',
+  kamp: 'Kamp', seyahat: 'Seyahat', fotograf: 'Fotoğraf', sinema: 'Sinema', dizi: 'Dizi', tiyatro: 'Tiyatro', konser: 'Konser', muzik: 'Müzik yapmak', plak: 'Plak',
+  kitap: 'Kitap', yemek: 'Yemek yapmak', tatli: 'Tatlı', sokak: 'Sokak lezzetleri', oyun: 'Video oyunu', kutuoyunu: 'Kutu oyunu', satranc: 'Satranç', resim: 'Resim',
+  seramik: 'Seramik', dans: 'Dans', kedi: 'Kediler', kopek: 'Köpekler', dil: 'Yeni dil', muze: 'Müze', gonullu: 'Gönüllülük', motosiklet: 'Motosiklet',
+};
+export const INTENTS: Record<string, string> = { arkadas: 'Yeni arkadaşlar', sohbet: 'Sohbet', etkinlik: 'Etkinlik arkadaşı', iliski: 'Ciddi ilişki', bakalim: 'Zaman gösterir' };
+export const PROMPTS: Record<string, string> = {
+  pazar: 'Pazar günüm şöyle geçer', kose: 'Bu şehirde en sevdiğim köşe', sor: 'Bana şunu sor', guldur: 'Beni en çok güldüren şey', kesif: 'Son keşfettiğim yer', onsuz: 'Onsuz yapamam',
+};
+export const CATEGORIES: [string, string][] = [['kafe', 'Kafe'], ['restoran', 'Restoran'], ['bar', 'Bar'], ['park', 'Park'], ['spor', 'Spor'], ['kultur', 'Kültür sanat'], ['alisveris', 'Alışveriş'], ['diger', 'Diğer']];
+export const catText = (c: string) => CATEGORIES.find((x) => x[0] === c)?.[1] ?? c;
+export const monthText = (ym: string) => new Date(ym + '-15').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });

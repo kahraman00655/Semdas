@@ -13,13 +13,16 @@ import { ProfileForm } from './profile-form';
 import type { Backend, CityStatus, Match, Me, Place } from './types';
 import { AppCtx, Button, Confirm, Ctx, Icon, left, Loading, Page, Plate, Tab, useNow } from './ui';
 
+// Üst üste açılan sayfalar. Aynı sayfa yeniden istenirse yığın o sayfaya kadar kapanır, sonsuza uzamaz.
+type Sheet = { k: 'mekan' | 'sohbet' | 'sehir' | 'kisi'; id: string };
+const push = (k: Sheet['k'], id = '') => (s: Sheet[]) => { const i = s.findIndex((x) => x.k === k && x.id === id); return i >= 0 ? s.slice(0, i + 1) : [...s, { k, id }]; };
 const ASKED = 'semtdas.konum';
 const asked = () => { try { return localStorage.getItem(ASKED) === '1'; } catch { return false; } };
 
 export function App({ api }: { api: Backend }) {
   const [inside, setInside] = useState(api.signedIn()); const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(api.demo || asked()); const [place, setPlace] = useState<Place | null>(null); const [problem, setProblem] = useState('');
-  const [tab, setTab] = useState<Tab>('kesfet'); const [venue, setVenue] = useState(''); const [chat, setChat] = useState(''); const [city, setCity] = useState(false); const [person, setPerson] = useState(''); const [status, setStatus] = useState<CityStatus | null>(null); const [tick, setTick] = useState(0);
+  const [tab, setTab] = useState<Tab>('kesfet'); const [stack, setStack] = useState<Sheet[]>([]); const [status, setStatus] = useState<CityStatus | null>(null); const [tick, setTick] = useState(0);
   const [matches, setMatches] = useState<Match[] | null>(null); const [note, setNote] = useState(''); const [boot, setBoot] = useState('');
   const [leaving, setLeaving] = useState(false); const [account, setAccount] = useState(false);
   const lastPing = useRef(0); const pinging = useRef<Promise<void> | null>(null); const noteTimer = useRef<any>(0);
@@ -29,13 +32,13 @@ export function App({ api }: { api: Backend }) {
   const loadMe = useCallback(async () => { setBoot(''); try { setMe(await api.rpc<Me>('me')); } catch (e) { setBoot(textOf(e)); } }, [api]);
 
   useEffect(() => {
-    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setVenue(''); setChat(''); setCity(false); setPerson(''); setStatus(null); setAccount(false); };
+    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setStack([]); setStatus(null); setAccount(false); };
     addEventListener('semtdas:out', out); return () => removeEventListener('semtdas:out', out);
   }, []);
   useEffect(() => { if (inside) loadMe(); }, [inside, loadMe]);
 
   const refreshPlace = useCallback((silent = false) => (pinging.current ??= (async () => {
-    try { const p = await api.rpc<Place>('ping', await locate()); lastPing.current = Date.now(); setPlace(p); setProblem(''); if (!p.in_city) { setVenue(''); setChat(''); setCity(false); setPerson(''); }
+    try { const p = await api.rpc<Place>('ping', await locate()); lastPing.current = Date.now(); setPlace(p); setProblem(''); if (!p.in_city) setStack([]);
       // Beklenmez: beklenirse bu sırada istenen yeni konum isteği yutulur ve ekran bekler durumda kalır.
       api.rpc<Me>('me').then(setMe, () => {}); }
     catch (e) { const c = codeOf(e); if (c === 'banned') loadMe(); else if (!silent || c === 'mock_location') setProblem(c); }
@@ -67,11 +70,14 @@ export function App({ api }: { api: Backend }) {
   const loadStatus = useCallback(async () => { try { setStatus(await call<CityStatus>('city_status')); } catch { /* bir sonraki yoklamada */ } }, [call]);
   useEffect(() => { if (!active) return; const all = () => { loadMatches(); loadStatus(); }; all(); const t = setInterval(() => document.visibilityState === 'visible' && all(), 15000); return () => clearInterval(t); }, [active, loadMatches, loadStatus]);
 
-  const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: setVenue, go: setTab, openCity: () => setCity(true), openPerson: setPerson, tick, changed: () => { setTick((n) => n + 1); loadMatches(); },
-    openChat: (id) => { loadMatches().then(() => { setCity(false); setPerson(''); setChat(id); }); } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
+  // Karşı taraf eşleşmeyi kaldırırsa açık sohbet yığından da çıksın.
+  useEffect(() => { if (matches) setStack((s) => (s.every((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)) ? s : s.filter((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)))); }, [matches]);
+
+  const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: (id) => setStack(push('mekan', id)), go: setTab, openCity: () => setStack(push('sehir')), openPerson: (id) => setStack(push('kisi', id)), tick, changed: () => { setTick((n) => n + 1); loadMatches(); },
+    openChat: (id) => { loadMatches().then(() => setStack((s) => push('sohbet', id)(s.filter((x) => x.k !== 'kisi')))); } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
 
   const checkin = me?.checkin && +new Date(me.checkin.expires_at) > now ? me.checkin : null;
-  const unread = (matches ?? []).reduce((n, m) => n + m.unread, 0) + (status?.mentions ?? 0); const open = matches?.find((m) => m.id === chat);
+  const unread = (matches ?? []).reduce((n, m) => n + m.unread, 0) + (status?.mentions ?? 0); const pop = () => setStack((s) => s.slice(0, -1));
   let body: React.ReactNode;
 
   if (!inside) body = <Auth api={api} onIn={() => setInside(true)} />;
@@ -101,10 +107,13 @@ export function App({ api }: { api: Backend }) {
       <main>{tab === 'kesfet' && <Discover />}{tab === 'checkin' && <Places />}{tab === 'sohbet' && <Matches list={matches} status={status} />}{tab === 'profil' && <MeScreen />}</main>
       <nav aria-label="Ana menü">{([['kesfet', 'Keşfet'], ['checkin', 'Check-in'], ['sohbet', 'Sohbetler'], ['profil', 'Profil']] as [Tab, string][]).map(([k, t]) => (
         <button type="button" key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon n={k} fill={false} />{t}{k === 'sohbet' && unread > 0 && <span className="rozet" aria-label={`${unread} okunmamış`}>{unread}</span>}</button>))}</nav>
-      {venue && <VenuePage id={venue} onBack={() => setVenue('')} />}
-      {city && <CityChat matches={matches ?? []} onSeen={loadStatus} onBack={() => { setCity(false); loadStatus(); }} />}
-      {open && <Chat match={open} onBack={() => setChat('')} onChange={loadMatches} />}
-      {person && <PersonPage key={person} id={person} onBack={() => setPerson('')} />}
+      {stack.map(({ k, id }) => {
+        if (k === 'mekan') return <VenuePage key={k + id} id={id} onBack={pop} />;
+        if (k === 'kisi') return <PersonPage key={k + id} id={id} onBack={pop} />;
+        if (k === 'sehir') return <CityChat key={k} matches={matches ?? []} onSeen={loadStatus} onBack={() => { pop(); loadStatus(); }} />;
+        const m = matches?.find((x) => x.id === id);
+        return m && <Chat key={k + id} match={m} onBack={() => setStack((s) => s.filter((x) => !(x.k === 'sohbet' && x.id === id)))} onChange={loadMatches} />;
+      })}
       {leaving && <Confirm title="Check-in bitsin mi?" text="Aynı yerdekiler seni artık önde görmez. İstersen yeniden check-in yapabilirsin." action="Check-in’i bitir" onClose={() => setLeaving(false)}
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);

@@ -459,3 +459,34 @@ test('etiket: odada yazan ve eşleşilen kişi etiketlenir; uymayan sessizce dü
   await rpc(pal, 'delete_account');
   expect(JSON.stringify(await rpc(a, 'city_messages'))).not.toContain(pal);
 });
+
+test('profil ayrıntıları: sınırlar, yalnızca gidilen mekân favori olur, ortak ilgi ve gizlenen sayaç', async () => {
+  const a = await user('AyrıntıA', CAFE), b = await user('AyrıntıB', CAFE);
+  const save = (u: string, o: any = {}) => rpc(u, 'save_details', '$1,$2,$3::text[],$4::text::jsonb,$5::uuid[]',
+    [o.job ?? null, o.intent ?? null, `{${(o.interests ?? []).join(',')}}`, JSON.stringify(o.prompts ?? []), `{${(o.venues ?? []).join(',')}}`]);
+  expect((await rpc(a, 'me')).profile).toMatchObject({ job: null, intent: null, interests: [], prompts: [], venues: [], stats: { checkins: 0, rated: 0 } });
+  await venueIn(a, cafe, CAFE, 4); await rpc(a, 'check_out');
+  expect((await rpc(a, 'my_venues')).map((v: any) => v.name)).toEqual(['İnci Kahvesi']);
+  const p = (await save(a, { job: '  Fırın   ustası ', intent: 'arkadas', interests: ['kahve', 'kedi', 'sinema'], prompts: [{ q: 'pazar', a: ' Uzun  uyku ', gizli: 1 }], venues: [cafe, bar] })).profile;
+  expect(p).toMatchObject({ job: 'Fırın ustası', intent: 'arkadas', interests: ['kahve', 'kedi', 'sinema'], prompts: [{ q: 'pazar', a: 'Uzun uyku' }], common: [] });
+  expect(p.prompts[0]).not.toHaveProperty('gizli');
+  expect(p.venues.map((v: any) => v.name)).toEqual(['İnci Kahvesi']);       // hiç gitmediği bar listeye girmez
+  await save(b, { interests: ['kedi', 'kahve', 'dans'] });
+  const seen = await rpc(b, 'person', '$1', [a]);
+  expect(seen).toMatchObject({ job: 'Fırın ustası', common: ['kahve', 'kedi'], stats: { checkins: 1, rated: 1 }, name: 'AyrıntıA', me: false });
+  expect((await rpc(b, 'discover')).find((c: any) => c.id === a)).toMatchObject({ job: 'Fırın ustası', common: ['kahve', 'kedi'] });
+  expect(JSON.stringify(seen)).not.toMatch(/"lat"|"lon"|birth|1995/);
+  await rpc(a, 'set_hide_checkins', '$1', [true]);
+  expect((await rpc(b, 'person', '$1', [a])).stats).toBe(null);
+  expect((await rpc(a, 'me')).profile.stats).toEqual({ checkins: 1, rated: 1 });
+  for (const [o, e] of [[{ job: 'x' }, 'bad_job'], [{ job: 'x'.repeat(41) }, 'bad_job'], [{ intent: 'evlilik' }, 'bad_details'], [{ interests: ['uydurma'] }, 'bad_details'], [{ interests: ['kahve', 'kahve'] }, 'bad_details'],
+    [{ interests: ['kahve', 'kedi', 'dans', 'oyun', 'dil', 'kamp', 'plak'] }, 'bad_details'], [{ prompts: [{ q: 'pazar', a: 'ab' }] }, 'bad_answer'], [{ prompts: [{ q: 'yok', a: 'abc' }] }, 'bad_answer'], [{ prompts: [{ q: 'pazar' }] }, 'bad_answer'],
+    [{ prompts: [{ q: 'pazar', a: 'abc' }, { q: 'pazar', a: 'abcd' }] }, 'bad_details'], [{ prompts: {} }, 'bad_details'], [{ venues: [cafe, bar, park, a] }, 'bad_details']] as const) expect([o, await code(save(a, o))]).toEqual([o, e]);
+  expect((await rpc(a, 'me')).profile.job).toBe('Fırın ustası');             // hatalı kayıt eskiyi bozmaz
+  await rpc(b, 'report', '$1,$2,$3', ['user', a, 'spam']);
+  const mod = await user('AyrıntıMod', CAFE); await sql(`insert into private.moderators values ($1)`, [mod]);
+  const r = (await rpc(mod, 'mod_queue')).find((x: any) => x.target_user === a);
+  expect(r.evidence).toMatchObject({ job: 'Fırın ustası', answers: 'Uzun uyku' });
+  await rpc(mod, 'mod_resolve', '$1,$2', [r.id, 'remove']);
+  expect((await rpc(a, 'me')).profile).toMatchObject({ job: null, prompts: [] });
+});

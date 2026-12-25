@@ -79,7 +79,7 @@ export function Page({ title, onBack, right, children, foot, photo, onTitle }: {
   return (
     <section className="sayfa" aria-label={title}>
       <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button>{onTitle ? <h2><button type="button" className="baslik-kisi" onClick={onTitle} aria-label={`${title}, profilini gör`}>{photo && <img src={photo} alt="" />}{title}</button></h2> : <h2>{title}</h2>}{right ?? <span className="ikon" />}</div>
-      <div className="kaydir">{children}</div>
+      <div className={'kaydir' + (foot ? '' : ' dipte')}>{children}</div>
       {foot && <div className="sayfa-alt">{foot}</div>}
     </section>
   );

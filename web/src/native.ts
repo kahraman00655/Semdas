@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { AppError } from './errors';
 import type { Fix } from './types';
 
-type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; statusBar(darkIcons: boolean): void };
+type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; bars(darkStatus: boolean, darkNav: boolean): void };
 const bridge: Bridge | undefined = (window as any).SemtdasNative;
 export const isAndroid = !!bridge;
 
@@ -45,10 +45,11 @@ export function useBack(handler: () => void) {
 }
 // Durum çubuğu simgeleri: lacivert tabelanın üstünde açık, sarı tabelada ve beyaz sayfada koyu.
 if (bridge) {
-  let was: boolean | null = null;
+  let was = '';
   new MutationObserver(() => {
     const dark = !!document.querySelector('.sayfa') || !document.querySelector('.tabela:not(.aktif), .karsilama, .demo');
-    if (dark !== was) bridge.statusBar((was = dark));
+    const nav = !document.querySelector('.karsilama');
+    if (was !== `${dark}${nav}`) { was = `${dark}${nav}`; bridge.bars(dark, nav); }
   }).observe(document.documentElement, { childList: true, subtree: true });
 }
 if (!isAndroid) addEventListener('keydown', (e) => { if (e.key === 'Escape') backStack.at(-1)?.(); });

@@ -16,6 +16,7 @@ const TEXT: Record<string, string> = {
   // profil
   bad_name: 'Ad 2-30 karakter olmalı.', bad_bio: 'Hakkında yazısı 10-300 karakter olmalı.',
   photo_required: 'En az 1 fotoğraf ekle.', bad_photo: 'Bu fotoğraf kullanılamıyor. Başka bir tane seç.',
+  bad_job: 'İş ya da okul 2-40 karakter olmalı.', bad_answer: 'Cevaplar 3-120 karakter olmalı.', bad_details: 'Seçimlerinden biri geçersiz. Sayfayı kapatıp yeniden dene.',
   bad_birth_date: 'Doğum tarihini kontrol et.', underage: 'Semtdaş 18 yaş ve üzeri içindir.',
   terms_required: 'Devam etmek için koşulları kabul etmelisin.', banned: 'Bu hesap topluluk kuralları nedeniyle kapatıldı.',
   // diğer

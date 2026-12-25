@@ -3,7 +3,7 @@
 @font-face{font-family:Fira;src:url(fonts/fira-500.woff) format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:Fira;src:url(fonts/fira-700.woff) format("woff");font-weight:700;font-display:swap}
 :root{color-scheme:light;--mavi:#14327f;--murekkep:#101c3f;--soluk:#525c78;--cizgi:#d4d9e6;--zemin:#fff;--acik:#eef1f8;--sari:#ffc400;--kirmizi:#d3262c;
-  --ust:env(safe-area-inset-top,0px);--alt:env(safe-area-inset-bottom,0px)}
+  --ust:env(safe-area-inset-top,0px);--alt:env(safe-area-inset-bottom,0px);--tepe:var(--ust)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:var(--mavi);color:var(--murekkep);font:400 16px/1.45 Fira,system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -23,7 +23,7 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .plaka{font:400 30px/1.15 Anton,Impact,sans-serif;letter-spacing:.01em}
 
 /* sokak tabelası */
-.tabela{flex:none;background:var(--mavi);color:#fff;padding:calc(10px + var(--ust)) 10px 10px;animation:cevir .38s ease-out}
+.tabela{flex:none;background:var(--mavi);color:#fff;padding:calc(10px + var(--tepe)) 10px 10px;animation:cevir .38s ease-out}
 .tabela.aktif{background:var(--sari);color:var(--murekkep)}
 .tabela-ic{position:relative;display:flex;align-items:center;gap:12px;border:2px solid currentColor;border-radius:9px;padding:10px 26px 11px}
 .tabela-ic>i,.karsilama-tabela>i{position:absolute;width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -65,7 +65,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 
 /* karşılama */
 .karsilama{flex:1;display:flex;flex-direction:column;background:var(--mavi);color:#fff;overflow-y:auto}
-.karsilama-tabela{position:relative;flex:1;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:calc(16px + var(--ust)) 16px 0;border:3px solid #fff;border-radius:16px;text-align:center;padding:26px}
+.karsilama-tabela{position:relative;flex:1;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:calc(16px + var(--tepe)) 16px 0;border:3px solid #fff;border-radius:16px;text-align:center;padding:26px}
 .karsilama-tabela h1{font-size:min(24vw,112px);line-height:1.05}
 .karsilama-tabela p{font-size:18px;font-weight:500}
 .karsilama-tabela>i{width:12px;height:12px}
@@ -75,7 +75,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .karsilama small{display:block;text-align:center;color:#fff;margin-top:16px}.karsilama .bag{color:#fff}
 
 /* form */
-.form.tam{flex:1;overflow-y:auto;padding:calc(20px + var(--ust)) 20px calc(24px + var(--alt))}
+.form.tam{flex:1;overflow-y:auto;padding:calc(20px + var(--tepe)) 20px calc(24px + var(--alt))}
 .form h1{font-size:28px;line-height:1.2;margin:14px 0 8px}
 .alan{display:block;font-weight:700;margin-top:18px}
 .alan em{font-style:normal;font-weight:400;color:var(--soluk)}
@@ -145,7 +145,8 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 /* sayfa ve çekmece */
 .sayfa{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--zemin);animation:gir .2s ease-out}
 @keyframes gir{from{transform:translateX(40px);opacity:0}}
-.sayfa-ust{flex:none;display:flex;align-items:center;gap:4px;padding:calc(6px + var(--ust)) 6px 6px;border-bottom:1px solid var(--cizgi)}
+.dipte{padding-bottom:var(--alt)}
+.sayfa-ust{flex:none;display:flex;align-items:center;gap:4px;padding:calc(6px + var(--tepe)) 6px 6px;border-bottom:1px solid var(--cizgi)}
 .sayfa-ust h2{flex:1;text-align:center;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sayfa-alt{flex:none;border-top:1px solid var(--cizgi);padding:12px 16px calc(12px + var(--alt))}.sayfa-alt .dugme:first-child{margin-top:0}
 .perde{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-end;background:rgb(10 18 45/.6)}
@@ -170,6 +171,21 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .yaz{position:relative;display:flex;gap:10px;align-items:flex-end}.yaz textarea{flex:1;resize:none;min-height:48px;max-height:130px;field-sizing:content;padding:11px 14px;border:2px solid #8a93ad;border-radius:12px}
 .gonder{flex:none;width:48px;height:48px;border-radius:12px;background:var(--mavi);color:#fff;display:grid;place-items:center}.gonder:disabled{background:var(--acik);color:#626c87}
 
+/* profil ayrıntıları */
+.is{display:block;color:var(--soluk);font-weight:500}
+.cipler{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cipler li,.cipler.tek span{padding:6px 12px;border-radius:6px;background:var(--acik);font-weight:500;font-size:15px}
+.cipler .ortak{background:var(--sari)!important;font-weight:700}
+.cipler.tek{flex-wrap:nowrap;overflow:hidden;margin-top:9px;gap:6px}.cipler.tek span{flex:none;padding:4px 9px;font-size:14px}
+.niyet{display:flex;align-items:center;gap:12px;margin-top:18px}.niyet span{color:var(--soluk)}.niyet b{padding:6px 12px;border-radius:6px;background:var(--mavi);color:#fff}
+.soru{margin-top:16px;padding:14px 16px 16px;border:2px solid var(--murekkep);border-radius:10px}.soru figcaption{font-weight:700;color:var(--mavi);font-size:15px}.soru blockquote{margin:4px 0 0;font-size:20px;line-height:1.35;overflow-wrap:anywhere}
+.kunye{margin-top:22px;color:var(--soluk);font-size:14.5px}
+.secmeli{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cip{min-height:44px;padding:8px 14px;border:2px solid #8a93ad;border-radius:8px;font-weight:500}.cip[aria-pressed=true]{background:var(--mavi);border-color:var(--mavi);color:#fff}.cip:disabled{color:#626c87;border-color:var(--cizgi);cursor:default}
+.cevap{margin-top:10px;padding-bottom:12px;border-bottom:1px solid var(--cizgi)}.cevap .bag{min-height:40px}
+.ikili{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.doluluk{display:block;width:100%;margin-top:12px;padding:14px 16px;border-radius:10px;background:var(--acik)}.doluluk b,.doluluk small{display:block}
+.doluluk-cubuk{display:flex;gap:4px;margin:8px 0 6px}.doluluk-cubuk i{flex:1;height:8px;border-radius:2px;background:#c3cbe0}.doluluk-cubuk i.on{background:var(--mavi)}
+
 /* şehir sohbeti */
 .sehir-kapi{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:10px;background:var(--mavi);color:#fff}
 .sehir-kapi b{font-size:17px}.sehir-kapi small{color:#fff;white-space:nowrap}.sehir-kapi .rozet{flex:none;height:26px;border-radius:13px;padding:0 10px}.sehir-simge{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:8px;border:2px solid #fff}
@@ -187,24 +203,25 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 /* profil sayfası */
 .galeri{position:relative}
 .galeri-serit{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:var(--acik)}.galeri-serit::-webkit-scrollbar{display:none}
-.galeri-serit img{flex:none;width:100%;aspect-ratio:4/5;max-height:62vh;object-fit:cover;object-position:50% 30%;scroll-snap-align:start}
+.galeri-serit img{flex:none;width:100%;aspect-ratio:4/5;max-height:46vh;object-fit:cover;object-position:50% 30%;scroll-snap-align:start}
 .galeri .cizgiler{inset:0 8px auto;gap:0}.galeri .cizgiler button{flex:1;min-height:44px;padding:8px 3px 0;display:flex;align-items:flex-start}.galeri .cizgiler b{flex:1}
-.kisi-yazi{padding:18px 20px 28px}.kisi-yazi p{margin-top:10px;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+.kisi-yazi{padding:18px 20px 28px}.hakkinda{margin-top:10px;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
 .kisi-adi{font-weight:700;text-align:start}.kisi-adi:hover{text-decoration:underline}
 .baslik-kisi{display:inline-flex;align-items:center;gap:10px;min-height:44px;max-width:100%;font-weight:700}.baslik-kisi img{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 25%}
 
 /* kilit, izin, moderasyon */
 .kilitli{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 28px calc(30px + var(--alt))}
 .kilitli h1{font-size:26px;line-height:1.2;margin:18px 0 8px}.kilitli p{max-width:34ch;margin-bottom:12px}.kilit{display:grid;place-items:center;width:112px;height:112px;border-radius:14px;background:var(--mavi);color:#fff;box-shadow:inset 0 0 0 6px var(--mavi),inset 0 0 0 8px #fff}
-.izin{flex:1;overflow-y:auto}.izin .plaka{white-space:normal}
+.izin{flex:1;overflow-y:auto;padding-bottom:var(--alt)}.izin .plaka{white-space:normal}
 .sikayet{border-bottom:2px solid var(--murekkep);padding:14px 0 18px}.sikayet>b,.sikayet>small{display:block}
 .kanit{background:var(--acik);border-radius:8px;padding:12px;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}.kanit p{width:100%;overflow-wrap:anywhere}.kanit img{width:84px;height:104px;object-fit:cover;border-radius:6px}
 .uclu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.uclu .dugme{padding:8px 4px;font-size:14.5px}
-.bildirim{position:absolute;left:16px;right:16px;top:calc(112px + var(--ust));z-index:30;pointer-events:none;display:flex;justify-content:center}
+.bildirim{position:absolute;left:16px;right:16px;top:calc(112px + var(--tepe));z-index:30;pointer-events:none;display:flex;justify-content:center}
 .bildirim span{background:var(--murekkep);color:#fff;font-weight:500;border-radius:8px;padding:12px 18px}
-.demo{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + var(--ust)) 12px 6px;background:var(--murekkep);color:#fff;font-size:14px;white-space:nowrap}
+.demo{flex:none;display:flex;align-items:center;gap:8px;padding:calc(6px + var(--tepe)) 12px 6px;background:var(--murekkep);color:#fff;font-size:14px;white-space:nowrap}
 .demo select{flex:1;min-height:36px;border:1px solid #fff;border-radius:6px;background:var(--murekkep);color:#fff;padding:0 8px;font-size:16px}
-.demo~*{--ust:0px}
+/* Deneme çubuğu varsa üst boşluğu o bırakır; ama tüm ekranı kaplayan sayfalar onun da üstündedir. */
+.demo~*{--tepe:0px}.sayfa,.demo~.sayfa{--tepe:var(--ust)}
 @media (min-width:560px) and (min-height:700px){#root{display:grid;place-items:center}.app{width:430px;height:min(100%,900px);border-radius:26px;box-shadow:0 0 0 8px var(--murekkep)}}
 @media (max-height:620px){.karsilama-tabela{min-height:150px}.tabela-ic{padding-block:6px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}.donen{animation-duration:1.5s!important}}

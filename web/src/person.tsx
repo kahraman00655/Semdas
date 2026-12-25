@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { DetailsView } from './details';
 import { PersonMenu } from './discover';
 import { textOf } from './errors';
 import type { Person } from './types';
@@ -6,7 +7,7 @@ import { Button, Confirm, Failed, Icon, Loading, Page, useApp, useLoad } from '.
 
 /** Tam profil. Sohbetten, şehir sohbetinden, mekân sayfasından ve keşfetten açılır. */
 export function PersonPage({ id, onBack }: { id: string; onBack(): void }) {
-  const { api, call, toast, openChat, changed } = useApp();
+  const { api, call, toast, openChat, openVenue, changed } = useApp();
   const [p, reload, setP, failed] = useLoad<Person>(() => call('person', { p_user: id }), [id]);
   const [menu, setMenu] = useState<'' | 'menu' | 'bitir'>(''); const [busy, setBusy] = useState(false); const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
@@ -34,7 +35,7 @@ export function PersonPage({ id, onBack }: { id: string; onBack(): void }) {
           {p.photos.length > 1 && <div className="cizgiler">{p.photos.map((x, i) => <button type="button" key={x} aria-label={`Fotoğraf ${i + 1}`} aria-current={i === at} onClick={() => show(i)}><b className={i === at ? 'on' : ''} /></button>)}</div>}
           {p.proximity && <span className={'yakin' + (p.close ? ' cok' : '')}>{p.proximity}</span>}
         </div>
-        <div className="kisi-yazi"><h2 className="plaka">{p.name}<span className="kapi-no" aria-label={`${p.age} yaşında`}>{p.age}</span></h2><p>{p.bio}</p></div>
+        <div className="kisi-yazi"><h2 className="plaka">{p.name}<span className="kapi-no" aria-label={`${p.age} yaşında`}>{p.age}</span></h2>{p.job && <p className="is">{p.job}</p>}<p className="hakkinda">{p.bio}</p><DetailsView d={p} name={p.name} onVenue={p.proximity || p.me ? openVenue : undefined} /></div>
       </>}
       {menu === 'menu' && p && <PersonMenu id={p.id} name={p.name} onClose={() => setMenu('')} onGone={() => { changed(); onBack(); }} extra={p.match_id ? <Button kind="ikincil" onClick={() => setMenu('bitir')}>Eşleşmeyi kaldır</Button> : undefined} />}
       {menu === 'bitir' && p && <Confirm title="Eşleşme kaldırılsın mı?" text={`${p.name} ile sohbetiniz ikiniz için de kapanır. Geri alınamaz.`} action="Eşleşmeyi kaldır" onClose={() => setMenu('')}

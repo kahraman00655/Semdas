@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { codeOf, textOf } from './errors';
+import { CATEGORIES, catText } from './lists';
 import { locate } from './native';
 import { PhotoPicker } from './profile-form';
 import type { Me, Venue, VenueDetail } from './types';
 import { Button, dist, Empty, Failed, Icon, Loading, Page, ReportSheet, Sheet, Star, left, useApp, useLoad, useNow } from './ui';
 
-export const CATEGORIES: [string, string][] = [['kafe', 'Kafe'], ['restoran', 'Restoran'], ['bar', 'Bar'], ['park', 'Park'], ['spor', 'Spor'], ['kultur', 'Kültür sanat'], ['alisveris', 'Alışveriş'], ['diger', 'Diğer']];
-const catText = (c: string) => CATEGORIES.find((x) => x[0] === c)?.[1] ?? c;
 const Rating = ({ v }: { v: Venue }) => (v.rating ? <span className="puan"><Star on />{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</span> : null);
 
 export function Places() {

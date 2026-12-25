@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -29,6 +30,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
@@ -60,6 +62,8 @@ public final class MainActivity extends ComponentActivity {
     protected void onCreate(Bundle state) {
         EdgeToEdge.enable(this);
         super.onCreate(state);
+        // Üç tuşlu gezinmede sistemin çizdiği gri şerit yerine sayfanın kendi rengi görünsün.
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
 
         location = new LocationSource(this, askLocation, json -> js("window.__semtdasLocation(" + json + ")"));
 
@@ -215,8 +219,12 @@ public final class MainActivity extends ComponentActivity {
         }
 
         @JavascriptInterface
-        public void statusBar(boolean darkIcons) {
-            runOnUiThread(() -> WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView()).setAppearanceLightStatusBars(darkIcons));
+        public void bars(boolean darkStatus, boolean darkNav) {
+            runOnUiThread(() -> {
+                WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                bars.setAppearanceLightStatusBars(darkStatus);
+                bars.setAppearanceLightNavigationBars(darkNav);
+            });
         }
     }
 }

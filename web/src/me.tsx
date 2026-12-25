@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { textOf } from './errors';
+import { DetailsForm, missing } from './details';
 import { ProfileForm } from './profile-form';
 import type { Report } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, Page, reasonText, useApp, useLoad } from './ui';
@@ -9,7 +10,7 @@ export const Legal = ({ page, onBack }: { page: string; onBack(): void }) => <Pa
 
 export function MeScreen() {
   const { me, api, call, setMe, toast, openPerson, place } = useApp();
-  const [view, setView] = useState(''); const p = me.profile!;
+  const [view, setView] = useState(''); const p = me.profile!; const steps = missing(p), gaps = steps.filter((x) => !x[1]);
   const Row = ({ to, children }: { to: string; children: React.ReactNode }) => <li><button type="button" onClick={() => setView(to)}><span className="orta">{children}</span><Icon n="ileri" size={18} /></button></li>;
   const remove = async () => {
     try {
@@ -21,7 +22,8 @@ export function MeScreen() {
   return (
     <div className="kaydir ic">
       <div className="ben"><img src={api.photoUrl(p.photos[0])} alt="Profil fotoğrafın" /><div><h2 className="plaka">{p.name}<span className="kapi-no">{p.age}</span></h2><p>{p.bio}</p></div></div>
-      <Button kind="ikincil" onClick={() => setView('duzenle')}>Profili düzenle</Button>
+      {gaps.length > 0 && <button type="button" className="doluluk" onClick={() => setView(gaps[0]![0] === '2. fotoğraf' ? 'duzenle' : 'ayrinti')}><b>Profilinin {steps.length - gaps.length}/{steps.length} bölümü dolu</b><span className="doluluk-cubuk">{steps.map(([k, ok]) => <i key={k} className={ok ? 'on' : ''} />)}</span><small>Sırada: {gaps[0]![0]} ekle</small></button>}
+      <div className="ikili"><Button kind="ikincil" onClick={() => setView('duzenle')}>Fotoğraf ve yazı</Button><Button kind="ikincil" onClick={() => setView('ayrinti')}>Ayrıntılar</Button></div>
       {place?.in_city && <Button kind="duz" onClick={() => openPerson(me.id)}>Başkaları nasıl görüyor?</Button>}
       <ul className="liste ayarlar">
         <li><label><span className="orta"><b>Check-in’lerimi gizle</b><small>Açıkken kimse seni “aynı mekânda” ya da mekân sayfalarında görmez.</small></span>
@@ -32,6 +34,7 @@ export function MeScreen() {
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
       </ul>
       {view === 'duzenle' && <Page title="Profili düzenle" onBack={() => setView('')}><div className="ic"><ProfileForm api={api} me={me} onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
+      {view === 'ayrinti' && <Page title="Profil ayrıntıları" onBack={() => setView('')}><div className="ic"><DetailsForm onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
       {view in LEGAL && <Legal page={view} onBack={() => setView('')} />}
       {view === 'engel' && <Blocked onBack={() => setView('')} />}
       {view === 'moderasyon' && <Moderation onBack={() => setView('')} />}
@@ -61,7 +64,7 @@ function Moderation({ onBack }: { onBack(): void }) {
   return <Page title="Şikayetler" onBack={onBack}>{failed ? <Failed text={failed} onRetry={reload} /> : !list ? <Loading /> : !list.length ? <Empty title="Bekleyen şikayet yok" text="Yeni şikayetler burada görünür." /> : <div className="ic">{list.map((r) => (
     <div className="sikayet" key={r.id}><b>{KIND[r.kind]}: {reasonText(r.reason)}</b><small>{r.target_name ?? 'Bilinmiyor'}, {r.same_target} şikayet, {new Date(r.at).toLocaleString('tr-TR')}</small>
       {r.details && <p>“{r.details}”</p>}
-      <div className="kanit">{r.evidence?.name && <p>Ad: {r.evidence.name}</p>}{(r.evidence?.bio || r.evidence?.comment || r.evidence?.body) && <p>{r.evidence.bio ?? r.evidence.comment ?? r.evidence.body}</p>}
+      <div className="kanit">{r.evidence?.name && <p>Ad: {r.evidence.name}</p>}{r.evidence?.job && <p>İş: {r.evidence.job}</p>}{r.evidence?.answers && <p>Cevaplar: {r.evidence.answers}</p>}{(r.evidence?.bio || r.evidence?.comment || r.evidence?.body) && <p>{r.evidence.bio ?? r.evidence.comment ?? r.evidence.body}</p>}
         {[...(r.evidence?.photos ?? []), ...(r.evidence?.path ? [r.evidence.path] : [])].map((x: string) => <img key={x} src={api.photoUrl(x)} alt="Şikayet edilen fotoğraf" />)}</div>
       <div className="uclu"><Button kind="ikincil" onClick={() => act(r, 'dismiss', 'Şikayet kapatıldı.')}>Sorun yok</Button><Button kind="ikincil" onClick={() => act(r, 'remove', 'İçerik kaldırıldı.')}>Kaldır</Button><Button kind="kirmizi" disabled={!r.target_user} onClick={() => setBan(r)}>Hesabı kapat</Button></div></div>))}</div>}
     {ban && <Confirm title={`${ban.target_name} hesabı kapatılsın mı?`} text="Kişi uygulamaya giremez, kimseye görünmez ve fotoğrafları silinir." action="Hesabı kapat" onClose={() => setBan(null)} onYes={() => act(ban, 'ban', 'Hesap kapatıldı.')} />}</Page>;

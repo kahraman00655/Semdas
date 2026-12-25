@@ -8,7 +8,7 @@ Bulunduğun şehirde çalışan, check-in tabanlı keşif uygulaması. Android u
 
 ### 1. Sunucu (Supabase)
 1. supabase.com'da yeni proje aç. Bölge olarak Avrupa'yı (örn. Frankfurt) seç.
-2. **SQL Editor**'de sırayla çalıştır: `supabase/migrations/0001_semtdas.sql`, `supabase/migrations/0002_sehir_sohbeti.sql`, `supabase/migrations/0003_profil_ve_etiket.sql`, `supabase/demo.sql`.
+2. **SQL Editor**'de `supabase/kurulum.sql` dosyasının tamamını yapıştır ve çalıştır. (Bütün `migrations/` dosyaları ile demo şehrini içerir.)
 3. **Authentication > Emails**: "Confirm signup" ve "Reset password" şablonlarına kodu ekle: `Kodun: {{ .Token }}`. Uygulama bağlantı değil kod ister.
 4. **Authentication > SMTP**: kendi e-posta gönderim hizmetini bağla. Supabase'in hazır göndericisi yalnızca deneme içindir, gerçek kullanıcılara göndermez.
 
