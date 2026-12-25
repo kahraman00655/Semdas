@@ -4,6 +4,7 @@ import { PersonMenu } from './discover';
 import { MeetupCard, MeetupSheet } from './meetup';
 import { buzz } from './native';
 import { Topics } from './note';
+import { deliver, discard, enqueue, usePending } from './outbox';
 import { QuestionCard, QuestionSheet } from './question';
 import { asksMoney, isRude, SafetyPage, useSure } from './safety';
 import type { CityStatus, Match, Message, Person } from './types';
@@ -63,9 +64,6 @@ export function Matches({ list, status }: { list: Match[] | null; status: CitySt
   return <div className="kaydir ic">{city}{group('Sıra sende', turn)}{group('Yeni eşleşmeler', fresh)}{group(turn.length || fresh.length ? 'Yanıt beklediklerin' : 'Eşleşmelerin', rest)}</div>;
 }
 
-// Gönderilmekte olan ya da gönderilemeyen mesajlar. Sohbetten çıkınca da kaybolmaz (uygulama açıkken).
-type Pending = { nonce: string; body: string; error?: string };
-const outbox = new Map<string, Pending[]>();
 const EMOJI = ['❤️', '😂', '👍', '😮', '😢', '🔥'];
 const dayText = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(); y.setDate(t.getDate() - 1); return d.toDateString() === t.toDateString() ? 'Bugün' : d.toDateString() === y.toDateString() ? 'Dün' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(d.getFullYear() === t.getFullYear() ? {} : { year: 'numeric' }) }); };
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -76,18 +74,19 @@ export function Chat({ match: m, onBack, onChange }: { match: Match; onBack(): v
   const [log, setLog] = useState<Message[] | null>(null); const [older, setOlder] = useState(false); const [person, setPerson] = useState<Person | null>(null);
   const [menu, setMenu] = useState<'' | 'menu' | 'bitir' | 'bulusma' | 'guven' | 'arti' | 'soru'>(''); const [report, setReport] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null); const [fine, setFine] = useState<Set<number>>(new Set());
-  const [, redraw] = useState(0); const pending = outbox.get(m.id) ?? [];
   const rev = useRef(0); const box = useRef<HTMLDivElement>(null); const stick = useRef(true); const keep = useRef(0);
   const merge = (add: Message[]) => setLog((l) => { const all = new Map((l ?? []).map((g) => [g.id, g])); for (const g of add) { const old = all.get(g.id); if (!old || old.rev <= g.rev) all.set(g.id, g); } return [...all.values()].sort((a, b) => a.id - b.id); });
 
+  const pending = usePending(m.id, (g) => merge([g]));
+
   useEffect(() => {
-    let on = true, t: any, n = 0;
+    let on = true, t: any, n = 0, first = true;
     const poll = async () => {
       if (document.visibilityState === 'visible') {
         try {
           // Yalnızca değişenler istenir; dakikada bir son 50 mesaj baştan alınır ki arada kaçan kalmasın.
-          const first = n === 0, r = await call<Message[]>('messages', { p_match: m.id, p_rev: n++ % 20 === 0 ? 0 : rev.current }); if (!on) return;
-          if (first) setOlder(r.length === 50);
+          const r = await call<Message[]>('messages', { p_match: m.id, p_rev: n++ % 20 === 0 ? 0 : rev.current }); if (!on) return;
+          if (first) setOlder(r.length === 50); first = false;
           const news = r.some((g) => g.rev > rev.current); rev.current = Math.max(rev.current, ...r.map((g) => g.rev)); merge(r); if (news) onChange();
         } catch (e) { if (on && codeOf(e) === 'no_match') { toast(textOf(e)); onChange(); onBack(); return; } }
       }
@@ -109,14 +108,8 @@ export function Chat({ match: m, onBack, onChange }: { match: Match; onBack(): v
     try { const r = await call<Message[]>('messages', { p_match: m.id, p_rev: 0, p_before: log![0]!.id }); const s = box.current!.parentElement!; keep.current = s.scrollHeight - s.scrollTop; setOlder(r.length === 50); merge(r); } catch (e) { toast(textOf(e)); }
   };
   // rev'i ilerletme: araya giren karşı mesajı bir sonraki yoklama getirsin.
-  const queue = (f: (l: Pending[]) => Pending[]) => { outbox.set(m.id, f(outbox.get(m.id) ?? [])); redraw((n) => n + 1); };
-  const deliver = async (x: Pending) => {
-    queue((l) => l.map((y) => (y.nonce === x.nonce ? { ...y, error: undefined } : y)));
-    try { const g = await call<Message>('send_message', { p_match: m.id, p_body: x.body, p_nonce: x.nonce }); merge([g]); queue((l) => l.filter((y) => y.nonce !== x.nonce)); }
-    catch (e) { queue((l) => l.map((y) => (y.nonce === x.nonce ? { ...y, error: textOf(e) } : y))); }
-  };
   // Mesaj hemen görünür, gönderim arkada sürer.
-  const send = async (body: string) => { const x = { nonce: crypto.randomUUID(), body }; stick.current = true; queue((l) => [...l, x]); deliver(x); };
+  const send = async (body: string) => { stick.current = true; enqueue(call, m.id, body); };
   const act = async (fn: string, args: Record<string, unknown>) => { setPicked(null); try { merge([await call<Message>(fn, args)]); buzz('tik'); } catch (e) { toast(textOf(e)); } };
   const canUndo = (g: Message) => g.mine && g.kind === 'text' && Date.now() - +new Date(g.at) < 10 * 60000;
   const reaction = (g: Message) => [g.my_reaction, g.their_reaction].filter(Boolean) as string[];
@@ -142,7 +135,7 @@ export function Chat({ match: m, onBack, onChange }: { match: Match; onBack(): v
             </div>
           </React.Fragment>); })}
         {pending.map((x) => <div className={'balon ben bekleyen' + (x.error ? ' olmadi' : '')} key={x.nonce}><p>{x.body}</p>
-          <small>{x.error ? <><span role="alert">{x.error}</span><button type="button" className="bag" onClick={() => deliver(x)}>Yeniden dene</button><button type="button" className="bag" onClick={() => queue((l) => l.filter((y) => y.nonce !== x.nonce))}>Sil</button></> : 'Gönderiliyor'}</small></div>)}
+          <small>{x.error ? <><span role="alert">{x.error}</span><button type="button" className="bag" onClick={() => deliver(call, m.id, x)}>Yeniden dene</button><button type="button" className="bag" onClick={() => discard(m.id, x.nonce)}>Sil</button></> : 'Gönderiliyor'}</small></div>)}
         {quiet && !pending.length && <><Topics p={person} />{!log.length && <Button kind="ikincil" onClick={() => setMenu('soru')}><Icon n="soru" />Soru oyunuyla başla</Button>}</>}
       </div>}
       {menu === 'menu' && <PersonMenu id={m.user_id} name={m.name} onClose={() => setMenu('')} onGone={() => { onChange(); onBack(); }}

@@ -66,6 +66,7 @@ if (bridge) {
   new MutationObserver(() => {
     const night = document.documentElement.dataset.tema === 'koyu', page = !!document.querySelector('.sayfa');
     const dark = night ? !page && !document.querySelector('.demo') && !!document.querySelector('.tabela.aktif') : page || !document.querySelector('.tabela:not(.aktif), .karsilama, .demo');
+    if (document.querySelector('.cevrimdisi')) { if (was !== 'yok') { was = 'yok'; bridge.bars(false, !night); } return; }
     const nav = !night && !document.querySelector('.karsilama');
     if (was !== `${dark}${nav}`) { was = `${dark}${nav}`; bridge.bars(dark, nav); }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tema'] });

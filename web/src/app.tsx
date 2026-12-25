@@ -8,6 +8,8 @@ import { AppError, codeOf, textFor, textOf } from './errors';
 import { HoodPage, NoticeSheet } from './hood';
 import { MeScreen } from './me';
 import { buzz, locate, openSettings } from './native';
+import { BACK, useUp } from './net';
+import { flush, forget } from './outbox';
 import { Places, VenuePage } from './places';
 import { PersonPage } from './person';
 import { ProfileForm } from './profile-form';
@@ -35,18 +37,24 @@ export function App({ api }: { api: Backend }) {
   const loadMe = useCallback(async () => { setBoot(''); try { setMe(await api.rpc<Me>('me')); } catch (e) { setBoot(textOf(e)); } }, [api]);
 
   useEffect(() => {
-    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setStack([]); setStatus(null); setAccount(false); setNews(null); seen.current = null; };
+    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setStack([]); setStatus(null); setAccount(false); setNews(null); seen.current = null; forget(); };
     addEventListener('semtdas:out', out); return () => removeEventListener('semtdas:out', out);
   }, []);
   useEffect(() => { if (inside) loadMe(); }, [inside, loadMe]);
 
+  const here = useRef(false); here.current = !!place?.in_city;
   const refreshPlace = useCallback((silent = false) => (pinging.current ??= (async () => {
     try { const p = await api.rpc<Place>('ping', await locate()); lastPing.current = Date.now(); setPlace(p); setProblem(''); if (!p.in_city) setStack([]);
       // Beklenmez: beklenirse bu sırada istenen yeni konum isteği yutulur ve ekran bekler durumda kalır.
       api.rpc<Me>('me').then(setMe, () => {}); }
-    catch (e) { const c = codeOf(e); if (c === 'banned') loadMe(); else if (!silent || c === 'mock_location') setProblem(c); }
+    catch (e) {
+      const c = codeOf(e); if (c === 'banned') return void loadMe();
+      // Şehirdeyken geçici bir aksama açık sayfayı, yazılan mesajı kapatmasın: kısa bildirim yeter.
+      if (here.current && ['offline', 'timeout', 'unknown'].includes(c)) { if (!silent) toast(textOf(e)); }
+      else if (!silent || c === 'mock_location') setProblem(c);
+    }
     finally { pinging.current = null; }
-  })()), [api, loadMe]);
+  })()), [api, loadMe, toast]);
 
   const call = useCallback(async <T = any,>(fn: string, args?: Record<string, unknown>): Promise<T> => {
     try { const r: any = await api.rpc<T>(fn, args); if (fn === 'swipe' && r?.matched) own.current.add(r.match_id); return r; }
@@ -78,6 +86,16 @@ export function App({ api }: { api: Backend }) {
     const wake = () => document.visibilityState === 'visible' && all(); all(); const t = setInterval(wake, 15000); document.addEventListener('visibilitychange', wake);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', wake); };
   }, [active, call]);
+
+  // Bağlantı: yokken 5 saniyede bir yoklanır, gelince açık ekranlar yenilenir ve bekleyen mesajlar gider.
+  const up = useUp(); const again = useRef(() => {});
+  again.current = () => { if (boot || !me) loadMe(); if (problem === 'offline' || (profiled && ready && !place)) { setProblem(''); refreshPlace(); } setTick((n) => n + 1); if (active) flush(call).then(loadMatches); };
+  useEffect(() => { const f = () => again.current(); addEventListener(BACK, f); return () => removeEventListener(BACK, f); }, []);
+  useEffect(() => {
+    if (up || !inside) return;
+    const probe = () => { if (document.visibilityState === 'visible') api.rpc('me').catch(() => {}); };
+    const t = setInterval(probe, 5000); addEventListener('online', probe); return () => { clearInterval(t); removeEventListener('online', probe); };
+  }, [up, inside, api]);
 
   // Karşı taraf eşleşmeyi kaldırırsa açık sohbet yığından da çıksın.
   useEffect(() => { if (matches) setStack((s) => (s.every((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)) ? s : s.filter((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)))); }, [matches]);
@@ -147,7 +165,7 @@ export function App({ api }: { api: Backend }) {
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);
 
-  return <div className="app">{news && active && <button type="button" className={'haber' + (stack.length ? ' altta' : '')} onClick={() => { ctx?.openChat(news.id); setNews(null); }}><img src={api.photoUrl(news.photo ?? '', true)} alt="" /><span className="orta"><b>{news.name}</b><small>{news.text}</small></span></button>}{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div>;
+  return <div className="app">{!up && inside && <p className="cevrimdisi" role="status">Bağlantı yok. Gelince kendiliğinden yenilenir.</p>}<div className="govde">{news && active && <button type="button" className={'haber' + (stack.length ? ' altta' : '')} onClick={() => { ctx?.openChat(news.id); setNews(null); }}><img src={api.photoUrl(news.photo ?? '', true)} alt="" /><span className="orta"><b>{news.name}</b><small>{news.text}</small></span></button>}{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div></div>;
 }
 
 function DemoBar({ onMove }: { onMove(): void }) {

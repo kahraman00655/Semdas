@@ -1,10 +1,13 @@
 // Supabase'in REST uçlarını doğrudan kullanan küçük istemci (ek kütüphane yok).
 import { AppError } from './errors';
+import { mark } from './net';
 import type { Backend } from './types';
 
 const thumb = (path: string) => path.replace(/\.jpg$/, '_k.jpg');
 type Session = { access_token: string; refresh_token: string; expires_at: number };
 const KEY = 'semtdas.session';
+// Yavaş mobil ağda 400 KB'lık fotoğraf 20 saniyeyi geçebilir.
+const UPLOAD = 90000;
 
 export class Supabase implements Backend {
   demo = false;
@@ -24,24 +27,25 @@ export class Supabase implements Backend {
     this.store({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in ?? 3600) * 1000 });
   }
 
-  private async http(path: string, init: { method?: string; body?: any; type?: string; token?: string | null } = {}) {
+  private async http(path: string, init: { method?: string; body?: any; type?: string; token?: string | null; wait?: number } = {}) {
     const headers: Record<string, string> = { apikey: this.key };
     if (init.token) headers.Authorization = `Bearer ${init.token}`;
     if (init.body !== undefined) headers['Content-Type'] = init.type ?? 'application/json';
-    let res: Response;
+    let res: Response, text: string;
     try {
       res = await fetch(this.url + path, {
-        method: init.method ?? 'POST', headers, signal: AbortSignal.timeout(20000),
+        method: init.method ?? 'POST', headers, signal: AbortSignal.timeout(init.wait ?? 20000),
         body: init.body === undefined ? undefined : init.type ? init.body : JSON.stringify(init.body),
       });
-    } catch { throw new AppError('offline'); }
-    const text = await res.text();
+      text = await res.text();
+    } catch { mark(false); throw new AppError('offline'); }
+    mark(true);
     let json: any = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* boş ya da düz metin */ }
     if (!res.ok) {
       if (res.status === 401) throw new AppError('unauthorized');
       // Kurallar P0001 koduyla, oturum hataları error_code ile gelir.
-      throw new AppError(json?.code === 'P0001' ? json.message : json?.error_code ?? 'unknown');
+      throw new AppError(json?.code === 'P0001' ? json.message : json?.error_code ?? 'unknown', res.status);
     }
     return json;
   }
@@ -53,14 +57,15 @@ export class Supabase implements Backend {
       try {
         this.take(await this.http('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: this.s!.refresh_token } }));
       } catch (e) {
-        if (e instanceof AppError && e.code === 'offline') throw e;
+        // Ağ koptuysa ya da sunucu geçici olarak yanıt veremiyorsa oturum korunur; yalnızca gerçekten geçersizse çıkılır.
+        if (e instanceof AppError && (e.code === 'offline' || e.status >= 500 || e.status === 429)) throw new AppError(e.code === 'offline' ? 'offline' : 'unknown', e.status);
         this.store(null); this.onSignedOut();
         throw new AppError('not_signed_in');
       } finally { this.refreshing = null; }
     })();
     return this.refreshing;
   }
-  private async authed(path: string, init: { method?: string; body?: any; type?: string } = {}) {
+  private async authed(path: string, init: { method?: string; body?: any; type?: string; wait?: number } = {}) {
     await this.refresh();
     try { return await this.http(path, { ...init, token: this.s!.access_token }); }
     catch (e) {
@@ -90,13 +95,13 @@ export class Supabase implements Backend {
   rpc(fn: string, args: Record<string, unknown> = {}) { return this.authed(`/rest/v1/rpc/${fn}`, { body: args }); }
   async upload(userId: string, file: Blob, small?: Blob) {
     const path = `${userId}/${crypto.randomUUID()}.jpg`;
-    await this.authed(`/storage/v1/object/photos/${path}`, { body: file, type: 'image/jpeg' });
+    await this.authed(`/storage/v1/object/photos/${path}`, { body: file, type: 'image/jpeg', wait: UPLOAD });
     // Listelerde kullanılan küçük sürüm. Yüklenemezse sorun değil, büyüğü gösterilir.
-    if (small) await this.authed(`/storage/v1/object/photos/${thumb(path)}`, { body: small, type: 'image/jpeg' }).catch(() => {});
+    if (small) await this.authed(`/storage/v1/object/photos/${thumb(path)}`, { body: small, type: 'image/jpeg', wait: UPLOAD }).catch(() => {});
     return path;
   }
-  async uploadSelfie(userId: string, file: Blob) { const path = `${userId}/${crypto.randomUUID()}.jpg`; await this.authed(`/storage/v1/object/dogrulama/${path}`, { body: file, type: 'image/jpeg' }); return path; }
-  async selfieUrl(path: string) { await this.refresh(); const r = await fetch(`${this.url}/storage/v1/object/authenticated/dogrulama/${path}`, { headers: { apikey: this.key, authorization: `Bearer ${this.s!.access_token}` } }); if (!r.ok) throw new AppError('network'); return URL.createObjectURL(await r.blob()); }
+  async uploadSelfie(userId: string, file: Blob) { const path = `${userId}/${crypto.randomUUID()}.jpg`; await this.authed(`/storage/v1/object/dogrulama/${path}`, { body: file, type: 'image/jpeg', wait: UPLOAD }); return path; }
+  async selfieUrl(path: string) { await this.refresh(); const r = await fetch(`${this.url}/storage/v1/object/authenticated/dogrulama/${path}`, { headers: { apikey: this.key, authorization: `Bearer ${this.s!.access_token}` } }); if (!r.ok) throw new AppError('not_found'); return URL.createObjectURL(await r.blob()); }
   async removeSelfies(paths: string[]) { if (paths.length) await this.authed('/storage/v1/object/dogrulama', { method: 'DELETE', body: { prefixes: paths } }); }
   async removeFiles(paths: string[]) {
     const real = paths.filter((p) => !p.startsWith('demo/'));

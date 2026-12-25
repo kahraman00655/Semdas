@@ -41,7 +41,7 @@ const TEXT: Record<string, string> = {
   validation_failed: 'E-posta adresini kontrol et.',
 };
 export class AppError extends Error {
-  constructor(public code: string) { super(TEXT[code] ?? TEXT.unknown); }
+  constructor(public code: string, public status = 0) { super(TEXT[code] ?? TEXT.unknown); }
 }
 export const codeOf = (e: unknown) => (e instanceof AppError ? e.code : 'unknown');
 export const textOf = (e: unknown) => (e instanceof AppError ? e.message : TEXT.unknown);

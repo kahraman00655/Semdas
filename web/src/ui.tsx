@@ -1,3 +1,4 @@
+import { BACK } from './net';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useBack } from './native';
 import type { Backend, Me, Place } from './types';
@@ -147,6 +148,8 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     fn.current().then((d) => on && setData(d), (e) => on && fail(e));
     return () => { on = false; };
   }, deps);
+  // Bağlantı gelince "Yeniden dene"ye basmadan dolsun.
+  useEffect(() => { if (!failed) return; addEventListener(BACK, run); return () => removeEventListener(BACK, run); }, [failed]);
   return [data, run, setData, failed] as const;
 }
 export function useNow(ms: number) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((n) => n + 1), ms); return () => clearInterval(t); }, [ms]); return Date.now(); }
