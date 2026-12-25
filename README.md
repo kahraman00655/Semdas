@@ -85,6 +85,7 @@ Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbi
     bun tests/server.ts &       # yerel sunucu
     python3 tests/e2e.py        # iki kullanıcıyla uçtan uca deneme
     tests/hepsi.sh              # aşağıdakilerin hepsi; göndermeden önce
+    python3 tests/yavas.py          # kopan ve yavaş ağ, çift dokunma, internetsiz açılış
     python3 tests/maymun.py 1500 7    # rastgele dokunuşlarla çökme ve sıkışma arar
     python3 tests/ekran.py koyu 1.3   # her ekran: taşma, kontrast, küçük düğme (tema, yazı ölçeği)
     cd web && bun install && bun run build   # arayüz -> app/src/main/assets/www

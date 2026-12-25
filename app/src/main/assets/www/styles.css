@@ -28,6 +28,8 @@ main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .plaka{font:400 30px/1.15 Anton,Impact,sans-serif;letter-spacing:.01em}
 
 /* sokak tabelası */
+.govde{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.cevrimdisi{flex:none;padding:calc(6px + var(--ust)) 14px 6px;background:var(--koyu);color:#fff;font-size:14px;text-align:center}.cevrimdisi+.govde{--ust:0px;--tepe:0px}
 .tabela{flex:none;background:var(--mavi);color:#fff;padding:calc(10px + var(--tepe)) 10px 10px;animation:cevir .38s ease-out}
 .tabela.aktif{background:var(--sari);color:var(--koyu)}
 .tabela-ic{position:relative;display:flex;align-items:center;gap:12px;border:2px solid currentColor;border-radius:9px;padding:10px 26px 11px}
@@ -221,7 +223,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .baslik-kisi{display:inline-flex;align-items:center;gap:10px;min-height:44px;max-width:100%;font-weight:700}.baslik-kisi img{width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 25%}
 
 /* kilit, izin, moderasyon */
-.kilitli{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 28px calc(30px + var(--alt))}
+.kilitli{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;padding:30px 28px calc(30px + var(--alt))}.kilitli>*{flex-shrink:0}
 .kilitli h1{font-size:26px;line-height:1.2;margin:18px 0 8px}.kilitli p{max-width:34ch;margin-bottom:12px}.kilit{display:grid;place-items:center;width:112px;height:112px;border-radius:14px;background:var(--mavi);color:#fff;box-shadow:inset 0 0 0 6px var(--mavi),inset 0 0 0 8px #fff}
 .izin{flex:1;overflow-y:auto;padding-bottom:var(--alt)}.izin .plaka{white-space:normal}
 .sikayet{border-bottom:2px solid var(--murekkep);padding:14px 0 18px}.sikayet>b,.sikayet>small{display:block}

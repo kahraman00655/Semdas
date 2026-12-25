@@ -24,6 +24,7 @@ Bun.serve({ port: 8787, hostname: '127.0.0.1', async fetch(req) {
   const u = new URL(req.url), p = u.pathname, uid = tokens.get((req.headers.get('authorization') ?? '').replace('Bearer ', ''));
   if (p === '/config.js') return new Response(`window.SEMTDAS_CONFIG={supabaseUrl:'http://127.0.0.1:8787',supabaseKey:'yerel'}`, { headers: { 'content-type': 'text/javascript' } });
   if (p === '/test/code') return new Response(codes.get(u.searchParams.get('email')!) ?? '');
+  if (p === '/test/sor') return J(await db.unsafe(await req.text()));
   if (p === '/test/sql') { await db.unsafe(await req.text()); return new Response('ok'); }
   if (p.startsWith('/auth/v1/')) {
     const b: any = req.method === 'GET' ? {} : await req.json().catch(() => ({})), what = p.slice(9);

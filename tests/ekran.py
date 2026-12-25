@@ -3,7 +3,7 @@ Kullanım: python3 tests/ekran.py [acik|koyu] [yazı ölçeği, örn 1.3] [tabel
 import re, sys, os, json
 from playwright.sync_api import sync_playwright, expect
 TEMA=(sys.argv+['acik'])[1] if len(sys.argv)>1 else 'acik'; OLCEK=float(sys.argv[2]) if len(sys.argv)>2 else 1.0; TABELA=sys.argv[3] if len(sys.argv)>3 else 'lacivert'
-OUT=f'/tmp/ekran/{TEMA}-{OLCEK}-{TABELA}'; os.makedirs(OUT,exist_ok=True); URL=os.environ.get('URL','http://127.0.0.1:8787/')
+OUT=f"/tmp/ekran/{TEMA}-{OLCEK}-{TABELA}"+('-'+os.environ['EKRAN'] if 'EKRAN' in os.environ else ''); os.makedirs(OUT,exist_ok=True); URL=os.environ.get('URL','http://127.0.0.1:8787/'); EN,BOY=map(int,os.environ.get('EKRAN','360x780').split('x'))
 TOP,BOT=28,48
 CHECK=r"""([t,b])=>{const H=innerHeight,W=innerWidth,out=[];const pages=[...document.querySelectorAll('.sayfa')];const sheet=[...document.querySelectorAll('.cekmece')].at(-1);const top=sheet||pages.at(-1)||document.querySelector('.app');
 const name=e=>(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,28);
@@ -27,7 +27,7 @@ try{{localStorage.setItem('semtdas.gorunum',JSON.stringify({{mode:'{TEMA}',plate
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome'); bad=[]; errs=[]
     for enter in ('true','false'):
-        cx=b.new_context(viewport={'width':360,'height':780},device_scale_factor=2,locale='tr-TR',timezone_id='Europe/Istanbul',reduced_motion='reduce',has_touch=True); pg=cx.new_page(); pg.set_default_timeout(8000)
+        cx=b.new_context(viewport={'width':EN,'height':BOY},device_scale_factor=2,locale='tr-TR',timezone_id='Europe/Istanbul',reduced_motion='reduce',has_touch=True); pg=cx.new_page(); pg.set_default_timeout(8000)
         pg.on('pageerror',lambda e:errs.append(str(e))); pg.add_init_script(SETUP)
         body='window.SEMTDAS_CONFIG={enter:'+enter+'}'; pg.route('**/config.js',lambda r:r.fulfill(body=body,content_type='text/javascript')); pg.goto(URL)
         # Android yazı büyütmesi WebView'da text-size-adjust ile gelir; aynı etkiyi tüm punto değerlerini çarparak denetle.

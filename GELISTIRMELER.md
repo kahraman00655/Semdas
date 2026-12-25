@@ -64,6 +64,18 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 
 20 bin kişi ve 5 bin mekânla ölçüldü: en yavaş sorgu 84 ms. Altı kat yavaşlatılmış işlemcide açılış 1,3 saniye.
 
+### Dördüncü tur: zor telefon koşulları
+43. **Bağlantı kopunca.** Üstte kısa bir şerit çıkar. Açık sayfa ve yazdıkların kapanmaz; bağlantı gelince ekran kendiliğinden dolar, bekleyen mesajlar sırayla ve birer kez gider.
+44. **Geçici sunucu hatasında oturum düşmüyor.** Önceden sunucu bakımdayken oturum yenilenirse kişi hesabından atılıyordu.
+45. **Yarıda kalan fotoğraf.** Yavaş ağda yükleme artık 20 değil 90 saniye bekler. Yüklenemeyenler yeniden seçmeden denenir; yükleme bitmeden kaydedilmez, yüklenirken silinen fotoğraf geri gelmez.
+46. **Profil taslağı.** Kamera açıkken telefon uygulamayı kapatırsa yazdıkların durur.
+47. **Eski telefonlar.** Sistem tarayıcısı (WebView) çok eskiyse boş ekran yerine ne yapılacağı yazar ve güncelleme düğmesi çıkar.
+48. **Verilerimi indir güvenli.** Kayıt yeri seçilirken uygulama yeniden başlarsa boş dosya kalmaz.
+49. **Yeniden deneme her yerde güvenli.** Yanıtı kaybolan check-in, şehir mesajı, buluşma önerisi ve soru iki kez yazılmaz.
+50. **Küçük düzeltmeler.** Yarım ekranda "Burada Semtdaş yok" sayfası kayar; internetsiz açılan sohbette "Önceki mesajlar" düğmesi kaybolmaz.
+
+`tests/yavas.py` bu koşulların hepsini gerçek sunucu kurallarıyla dener. 320, 360 ve 412 piksel genişlik ile yarım ekran yüksekliği tarandı.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.
