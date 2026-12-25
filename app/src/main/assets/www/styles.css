@@ -275,7 +275,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .liste li>button>svg:first-child{flex:none;color:var(--vurgu)}
 
 /* mahalle, tür simgesi, saatler */
-.tabela-ac{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-12px}.tabela-ac::after{content:"";position:absolute;inset:0}.tabela-ac.ortulu{width:0;margin:0}.ayril{position:relative;z-index:1}
+.tabela-ac{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-12px}.tabela-ac::after{content:"";position:absolute;inset:0}.tabela-ac.ortulu{position:absolute;inset:0;width:auto;height:auto;margin:0}.ayril{position:relative;z-index:1}
 .tur{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--mavi);color:#fff;box-shadow:inset 0 0 0 2px var(--mavi),inset 0 0 0 3.500px #fff}
 .sayilar{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sayilar p{color:var(--soluk)}.sayilar b{display:block;font-size:calc(52px/var(--yazi,1));line-height:1.1;color:var(--murekkep)}
 .saat-ozet{margin-top:0}.saatler{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:10px}.saatler span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}.saatler i{display:block;flex:none;min-height:3px;border-radius:3px 3px 0 0;background:var(--bosluk)}.saatler .en{background:var(--mavi)}.saatler small{margin-top:4px}

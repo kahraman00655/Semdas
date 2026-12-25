@@ -65,7 +65,7 @@ export function Plate({ title, sub, active, children, onOpen }: { title: string;
       <div className="tabela-ic">
         <i /><i /><i /><i />
         <div className="tabela-yazi"><h1 className={'plaka' + long}>{upper(title)}</h1>{sub && <p>{sub}</p>}</div>
-        {onOpen && <button type="button" className={'tabela-ac' + (active ? ' ortulu' : '')} aria-label={active ? `${title}: sayfasını aç` : `${title}: mahalle sayfası`} onClick={onOpen}>{!active && <Icon n="ileri" />}</button>}
+        {onOpen && <button type="button" className={'tabela-ac' + (active ? ' ortulu' : '')} aria-label={active ? `Sayfasını aç: ${title}` : `${title}: mahalle sayfası`} onClick={onOpen}>{!active && <Icon n="ileri" />}</button>}
         {children}
       </div>
     </header>
