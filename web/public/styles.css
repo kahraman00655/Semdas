@@ -274,6 +274,12 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .mekan-is{display:flex;flex-wrap:wrap;gap:4px 26px}.kaydet{text-decoration:none}.baglar{display:flex;flex-wrap:wrap;gap:0 22px}.baglar .bag{display:inline-flex;align-items:center;min-height:44px;color:var(--vurgu);font-size:16px}
 .liste li>button>svg:first-child{flex:none;color:var(--vurgu)}
 
+/* mahalle, tür simgesi, saatler */
+.tabela-ac{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-12px}.tabela-ac::after{content:"";position:absolute;inset:0}
+.tur{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--mavi);color:#fff;box-shadow:inset 0 0 0 2px var(--mavi),inset 0 0 0 3.500px #fff}
+.sayilar{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sayilar p{color:var(--soluk)}.sayilar b{display:block;font-size:calc(52px/var(--yazi,1));line-height:1.1;color:var(--murekkep)}
+.saat-ozet{margin-top:0}.saatler{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:10px}.saatler span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}.saatler i{display:block;flex:none;min-height:3px;border-radius:3px 3px 0 0;background:var(--bosluk)}.saatler .en{background:var(--mavi)}.saatler small{margin-top:4px}
+
 /* mekân süzgeci, geçmiş, rozet, öneriler */
 .kaydirmali{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px -18px 0;padding:2px 18px}.kaydirmali::-webkit-scrollbar{display:none}.kaydirmali .cip{flex:none;white-space:nowrap}.cip.ince{border-color:transparent;background:var(--acik)}
 .kaydet{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:14px;font-weight:700;color:var(--vurgu)}

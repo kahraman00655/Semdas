@@ -3,6 +3,7 @@ import { buzz } from './native';
 import { NoteSheet } from './note';
 import { Verified } from './verify';
 import { FiltersPage, filterText, isOpen } from './filters';
+import { useInvite } from './hood';
 import { INTERESTS } from './lists';
 import type { Card } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, ReportSheet, Sheet, useApp, useLoad } from './ui';
@@ -37,6 +38,7 @@ export function PersonCard({ c, onMenu, onOpen, style, className = '', ...drag }
 export function Discover() {
   const { call, toast, openChat, openPerson, me, setMe, go, api, tick } = useApp();
   const [cards, reload, setCards, failed] = useLoad<Card[]>(() => call('discover'), [me.checkin?.id, tick, me.visibility]);
+  const invite = useInvite();
   const [passed, setPassed] = useState<Card | null>(null); const [prefs, setPrefs] = useState(false); const [noting, setNoting] = useState(false); const f = me.filters!; const moved = useRef(false);
   const [dx, setDx] = useState(0); const [leaving, setLeaving] = useState(0); const [menu, setMenu] = useState(false);
   const [match, setMatch] = useState<{ card: Card; id: string } | null>(null);
@@ -82,7 +84,7 @@ export function Discover() {
       {!top ? (
         <Empty title="Şimdilik bu kadar" text={!isOpen(f) ? 'Tercihlerine uyan herkesi gördün. Tercihlerini genişletirsen daha çok kişi çıkar.' : me.checkin ? 'Şehrinde yeni biri göründüğünde burada çıkacak.' : 'Bir yere check-in yap; aynı yerdeki kişiler en önde çıkar.'}>
           {!isOpen(f) && <Button onClick={() => setPrefs(true)}>Tercihleri değiştir</Button>}
-          {me.checkin ? <Button kind="ikincil" onClick={() => reload()}>Yeniden bak</Button> : <Button kind={isOpen(f) ? 'ana' : 'ikincil'} onClick={() => go('checkin')}>Check-in yap</Button>}
+          {me.checkin ? <><Button kind="ikincil" onClick={() => reload()}>Yeniden bak</Button><Button kind="duz" onClick={invite}>Arkadaşını çağır</Button></> : <Button kind={isOpen(f) ? 'ana' : 'ikincil'} onClick={() => go('checkin')}>Check-in yap</Button>}
         </Empty>
       ) : (<>
         <div className="deste">

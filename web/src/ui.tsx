@@ -39,6 +39,14 @@ const PATHS: Record<string, React.ReactNode> = {
   soru: <><path d="M4 5h16v11H11l-5 4v-4H4z" /><path d="M10 8.800a2 2 0 1 1 2.700 1.900c-.5.2-.7.5-.7 1" /></>,
   yol: <path d="M12 3l9 9-9 9-9-9zM9 14v-3h5M12.500 9l2 2-2 2" />,
   yer: <path d="M6 4h12v17l-6-4.500L6 21z" />,
+  'tur-kafe': <path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v2.500M12.500 3v2.500" />,
+  'tur-restoran': <path d="M7 3v7M4.500 3v4.500a2.500 2.500 0 0 0 5 0V3M7 10v11M17 21v-7M17 14c-2.500 0-3-3-3-5.500S15.500 3 17 3z" />,
+  'tur-bar': <path d="M5 4h14l-7 8zM12 12v8M8.500 20.500h7M15 8l3.500-5" />,
+  'tur-park': <path d="M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5" />,
+  'tur-spor': <path d="M3 10v4M6 7.500v9M18 7.500v9M21 10v4M6 12h12" />,
+  'tur-kultur': <path d="M4 5h16v3.500a2 2 0 0 0 0 4V16H4v-3.500a2 2 0 0 0 0-4zM14 5v2M14 9.500v2M14 14v2" />,
+  'tur-alisveris': <path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3" />,
+  'tur-diger': <><path d="M4 7h16v7H4zM8 14v7M16 14v7" /></>,
   kilit: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export const Icon = ({ n, size = 24, fill }: { n: string; size?: number; fill?: boolean }) => (
@@ -50,13 +58,14 @@ export const Star = ({ on, size = 16 }: { on: boolean; size?: number }) => (
 export const upper = (s: string) => s.toLocaleUpperCase('tr');
 
 /** Sokak tabelası: uygulamanın üst kısmı, bulunduğun yeri gösteren emaye bir tabeladır. */
-export function Plate({ title, sub, active, children }: { title: string; sub?: React.ReactNode; active?: boolean; children?: React.ReactNode }) {
+export function Plate({ title, sub, active, children, onOpen }: { title: string; sub?: React.ReactNode; active?: boolean; children?: React.ReactNode; onOpen?(): void }) {
   const long = title.length > 16 ? ' uzun' : '';
   return (
     <header className={'tabela' + (active ? ' aktif' : '')} key={active ? 'a' : 'p'}>
       <div className="tabela-ic">
         <i /><i /><i /><i />
         <div className="tabela-yazi"><h1 className={'plaka' + long}>{upper(title)}</h1>{sub && <p>{sub}</p>}</div>
+        {onOpen && <button type="button" className="tabela-ac" aria-label={`${title}: mahalle sayfası`} onClick={onOpen}><Icon n="ileri" /></button>}
         {children}
       </div>
     </header>

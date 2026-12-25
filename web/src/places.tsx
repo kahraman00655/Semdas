@@ -8,6 +8,20 @@ import { Button, dist, Empty, Failed, Icon, Loading, Page, ReportSheet, Sheet, S
 
 const Rating = ({ v }: { v: Venue }) => (v.rating ? <span className="puan"><Star on />{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</span> : null);
 
+export function VenueRow({ v }: { v: Venue }) {
+  const { openVenue } = useApp();
+  return (
+    <li><button type="button" onClick={() => openVenue(v.id)}><span className="tur"><Icon n={'tur-' + v.category} size={22} /></span>
+      <span className="orta"><b>{v.name}</b><small>{catText(v.category)}{!v.here && `, ${dist(v.distance_m)}`}{v.active_count > 0 && `, ${v.active_count} kişi check-in’de`}</small></span>
+      <Rating v={v} />{v.here && <span className="burada">Buradasın</span>}</button></li>
+  );
+}
+/** 3 saatlik dilimlerle ziyaret; gün 6'da başlar. */
+function Hours({ h }: { h: number[] }) {
+  const day = [2, 3, 4, 5, 6, 7, 0, 1], max = Math.max(...h), top = h.indexOf(max), t = (s: number) => String(s * 3).padStart(2, '0') + ':00';
+  return <><h3 className="baslik">Hareketli saatler</h3><p className="ipucu saat-ozet">En çok {t(top)}-{t((top + 1) % 8)} arası uğranıyor.</p>
+    <div className="saatler" aria-hidden="true">{day.map((s) => <span key={s}><i className={s === top ? 'en' : ''} style={{ height: `calc((100% - 26px * var(--yazi, 1)) * ${h[s]! / max})` }} /><small>{String(s * 3).padStart(2, '0')}</small></span>)}</div></>;
+}
 const SORTS: [string, string][] = [['near', 'Yakınımda'], ['busy', 'Şu an hareketli'], ['rating', 'En iyi puanlı'], ['saved', 'Gitmek istediklerim']];
 const NONE: Record<string, [string, string]> = { near: ['Kayıtlı mekân yok', 'Oradaysan listeye sen ekleyebilirsin.'], busy: ['Şu an sakin', 'Açık check-in’i olan mekân yok. İlk sen yapabilirsin.'], rating: ['Henüz puanlanan mekân yok', 'Check-in yaparken puan verince burada çıkar.'], saved: ['Listen boş', 'Mekân sayfasında “Gitmek istiyorum”a dokun, burada birikir.'] };
 export function Places() {
@@ -33,10 +47,7 @@ export function Places() {
       <div className="kaydirmali" role="group" aria-label="Sıralama">{SORTS.map(([k, t]) => <button type="button" className="cip" key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>
       <div className="kaydirmali" role="group" aria-label="Tür">{CATEGORIES.map(([k, t]) => <button type="button" className="cip ince" key={k} aria-pressed={cat === k} onClick={() => setCat(cat === k ? null : k)}>{t}</button>)}</div>
       {failed ? <Failed text={failed} onRetry={reload} /> : !list ? <Loading /> : !list.length ? <Empty title={asked ? 'Mekân bulunamadı' : NONE[sort]![0]} text={asked ? 'Oradaysan listeye sen ekleyebilirsin.' : NONE[sort]![1]} /> : (
-        <ul className="liste">{list.map((v) => (
-          <li key={v.id}><button type="button" onClick={() => openVenue(v.id)}>
-            <span className="orta"><b>{v.name}</b><small>{catText(v.category)}{!v.here && `, ${dist(v.distance_m)}`}{v.active_count > 0 && `, ${v.active_count} kişi check-in’de`}</small></span>
-            <Rating v={v} />{v.here && <span className="burada">Buradasın</span>}</button></li>))}</ul>)}
+        <ul className="liste">{list.map((v) => <VenueRow key={v.id} v={v} />)}</ul>)}
       <Button kind="ikincil" onClick={() => setAdding(true)}><Icon n="arti" />Bulunduğum mekânı ekle</Button>
       <p className="kaynak">Mekân ve sınır verisi: © OpenStreetMap katkıcıları</p>
       {adding && <AddVenue onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); reload(); openVenue(id); }} />}
@@ -83,6 +94,7 @@ export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
         <div className="mekan-is"><a className="kaydet" href={directions(v, v.name)} target="_blank" rel="noreferrer"><Icon n="yol" size={20} />Yol tarifi</a>
         <button type="button" className="kaydet" aria-pressed={isSaved} onClick={save}><Icon n="yer" size={20} fill={isSaved} />{isSaved ? 'Listende' : 'Gitmek istiyorum'}</button></div>
         {v.photos.length > 0 && <div className="serit">{v.photos.map((p) => <figure key={p.id}><img src={api.photoUrl(p.path)} alt={`${v.name} fotoğrafı`} loading="lazy" />{p.user_id !== me.id && <button type="button" className="ikon" aria-label="Fotoğrafı şikayet et" onClick={() => setReport(['venue_photo', String(p.id)])}><Icon n="nokta" size={18} /></button>}</figure>)}</div>}
+        {v.hours && <Hours h={v.hours} />}
         <h3 className="baslik">Son check-in’ler</h3>
         {!v.here_now && v.active_count > 0 && <p className="ipucu">Şu an {v.active_count} kişi burada. Kim olduklarını, sen de check-in yapınca görürsün.</p>}
         {!v.checkins.length ? <p className="metin soluk">Henüz check-in yok.</p> : <ul className="yorumlar">{v.checkins.map((c) => (
