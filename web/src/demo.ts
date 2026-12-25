@@ -20,14 +20,14 @@ type V = { id: string; name: string; category: string; lat: number; lon: number;
 
 type Extra = Omit<Details, 'common' | 'venues'> & { fav: string[] };
 const more: Record<string, Extra> = {
-  p1: { gender: 'kadin', job: 'Veteriner teknikeri', intent: 'arkadas', interests: ['kahve', 'kedi', 'yuruyus', 'kitap'], prompts: [{ q: 'pazar', a: 'Erken kahve, uzun yürüyüş, eve dönünce kitap.' }, { q: 'sor', a: 'Mahalledeki kedilerin adını.' }], fav: ['v1', 'v2'], since: '2026-10', stats: { checkins: 23, rated: 6 } },
-  p2: { gender: 'erkek', job: 'Yazılımcı', intent: 'etkinlik', interests: ['bisiklet', 'plak', 'konser', 'yemek'], prompts: [{ q: 'onsuz', a: 'Bisikletim ve babamın plakları.' }], fav: ['v1'], since: '2026-11', stats: { checkins: 9, rated: 4 } },
-  p3: { gender: 'kadin', job: 'Mimarlık öğrencisi', intent: 'sohbet', interests: ['sinema', 'fotograf', 'muze', 'kahve'], prompts: [{ q: 'kesif', a: 'Sahne Sinema’nın pazartesi gösterimleri.' }], fav: ['v4', 'v1'], since: '2026-09', stats: { checkins: 31, rated: 11 } },
-  p4: { gender: 'erkek', job: 'Aşçı', intent: 'bakalim', interests: ['futbol', 'yemek', 'sokak', 'kopek'], prompts: [{ q: 'guldur', a: 'Kendi şakasına gülen insanlar.' }], fav: ['v2'], since: '2026-12', stats: { checkins: 4, rated: 2 } },
-  p5: { gender: 'kadin', job: 'Seramik sanatçısı', intent: 'iliski', interests: ['seramik', 'resim', 'yoga', 'tatli'], prompts: [{ q: 'kose', a: 'Çınar Parkı’nda güneş alan son bank.' }, { q: 'pazar', a: 'Atölyede çamur, akşam sahilde yürüyüş.' }], fav: ['v3', 'v2'], since: '2026-10', stats: { checkins: 17, rated: 8 } },
-  p6: { gender: 'erkek', job: 'Öğretmen', intent: 'arkadas', interests: ['kutuoyunu', 'satranc', 'kosu', 'dil'], prompts: [{ q: 'sor', a: 'Hangi kutu oyununu getireyim diye.' }], fav: [], since: '2026-12', stats: null },
+  p1: { status: 'Akşam Çınar Parkı’nda yürüyüş, eşlik eden?', gender: 'kadin', job: 'Veteriner teknikeri', intent: 'arkadas', interests: ['kahve', 'kedi', 'yuruyus', 'kitap'], prompts: [{ q: 'pazar', a: 'Erken kahve, uzun yürüyüş, eve dönünce kitap.' }, { q: 'sor', a: 'Mahalledeki kedilerin adını.' }], fav: ['v1', 'v2'], since: '2026-10', stats: { checkins: 23, rated: 6 } },
+  p2: { status: null, gender: 'erkek', job: 'Yazılımcı', intent: 'etkinlik', interests: ['bisiklet', 'plak', 'konser', 'yemek'], prompts: [{ q: 'onsuz', a: 'Bisikletim ve babamın plakları.' }], fav: ['v1'], since: '2026-11', stats: { checkins: 9, rated: 4 } },
+  p3: { status: 'Sahne Sinema 20.30, bir bilet fazla', gender: 'kadin', job: 'Mimarlık öğrencisi', intent: 'sohbet', interests: ['sinema', 'fotograf', 'muze', 'kahve'], prompts: [{ q: 'kesif', a: 'Sahne Sinema’nın pazartesi gösterimleri.' }], fav: ['v4', 'v1'], since: '2026-09', stats: { checkins: 31, rated: 11 } },
+  p4: { status: null, gender: 'erkek', job: 'Aşçı', intent: 'bakalim', interests: ['futbol', 'yemek', 'sokak', 'kopek'], prompts: [{ q: 'guldur', a: 'Kendi şakasına gülen insanlar.' }], fav: ['v2'], since: '2026-12', stats: { checkins: 4, rated: 2 } },
+  p5: { status: null, gender: 'kadin', job: 'Seramik sanatçısı', intent: 'iliski', interests: ['seramik', 'resim', 'yoga', 'tatli'], prompts: [{ q: 'kose', a: 'Çınar Parkı’nda güneş alan son bank.' }, { q: 'pazar', a: 'Atölyede çamur, akşam sahilde yürüyüş.' }], fav: ['v3', 'v2'], since: '2026-10', stats: { checkins: 17, rated: 8 } },
+  p6: { status: null, gender: 'erkek', job: 'Öğretmen', intent: 'arkadas', interests: ['kutuoyunu', 'satranc', 'kosu', 'dil'], prompts: [{ q: 'sor', a: 'Hangi kutu oyununu getireyim diye.' }], fav: [], since: '2026-12', stats: null },
 };
-const people: (Omit<Card, 'job' | 'interests' | 'common'> & { venue?: string; hood: boolean; replies: string[] })[] = [
+const people: (Omit<Card, 'job' | 'status' | 'interests' | 'common'> & { venue?: string; hood: boolean; replies: string[] })[] = [
   { id: 'p1', name: 'Defne', age: 27, bio: 'Pazar sabahı kahve ve uzun yürüyüş. Mahallenin kedilerini adıyla bilirim.', photos: ['demo/1.svg', 'demo/kahve.svg'], proximity: '', close: false, venue: 'v1', hood: true, replies: ['Selam! Ben de Köşe Kahve’deyim, cam kenarında.', 'Buranın filtre kahvesini denedin mi?'] },
   { id: 'p2', name: 'Emre', age: 31, bio: 'Bisiklet, eski plak ve iyi bir mercimek çorbası.', photos: ['demo/2.svg'], proximity: '', close: false, venue: 'v1', hood: true, replies: ['Merhaba, buralı mısın?'] },
   { id: 'p3', name: 'Selin', age: 25, bio: 'Film sonrası uzun uzun konuşacak biri arıyorum.', photos: ['demo/3.svg', 'demo/sinema.svg'], proximity: '', close: false, hood: true, replies: ['Selam! En son hangi filmi izledin?'] },
@@ -44,6 +44,7 @@ export class Demo implements Backend {
   private seen = new Set<string>(); private blocked = new Set<string>();
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
   private filters: Filters = { gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false };
+  private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private saved = new Set<string>(['v4']); private past: any[] = [];
   private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
@@ -55,6 +56,7 @@ export class Demo implements Backend {
     { id: 'v3', name: 'Lokanta Yedi', category: 'restoran', lat: 0.0487, lon: 0.0515, r: 80, photos: [], log: [this.v('p5', 'Zeynep', 5, 'Öğle menüsü her gün değişiyor.', -1, 6)] },
     { id: 'v4', name: 'Sahne Sinema', category: 'kultur', lat: 0.0540, lon: 0.0477, r: 80, photos: [{ id: 3, path: 'demo/sinema.svg', user_id: 'p3' }], log: [this.v('p3', 'Selin', 5, 'Eski salon, yeni ses sistemi.', -1, 2)] },
   ];
+  private msg(mine: boolean, body: string): Message { const id = ++this.n; return { id, rev: id, mine, kind: 'text', body, at: new Date().toISOString(), gone: false, my_reaction: null, their_reaction: null, meetup: null }; }
   private v(user_id: string, name: string, rating: number | null, comment: string | null, hours: number, days_ago = 0) {
     return { id: 'c' + Math.random().toString(36).slice(2), user_id, name, rating, comment, until: hours > 0 ? Date.now() + hours * 36e5 : 0, days_ago };
   }
@@ -72,7 +74,7 @@ export class Demo implements Backend {
   enter() {
     this.in = true;
     this.profile = { name: 'Deniz', birth_date: '1997-04-12', age: 29, bio: 'Bu hesap denemedir. Profil sekmesinden değiştirebilirsin.', photos: ['demo/7.svg'],
-      job: null, intent: null, interests: ['kahve', 'sinema', 'yuruyus'], prompts: [], fav: [], since: '2026-12' };
+      status: null, job: null, intent: null, interests: ['kahve', 'sinema', 'yuruyus'], prompts: [], fav: [], since: '2026-12' };
   }
 
   private here(f: any) { return { lat: f.p_lat, lon: f.p_lon }; }
@@ -81,16 +83,16 @@ export class Demo implements Backend {
     const d = meters(SPOTS[spot], v), last = new Map<string, number>();
     for (const c of v.log) if (c.rating && !last.has(c.user_id)) last.set(c.user_id, c.rating);
     const r = [...last.values()];
-    return { id: v.id, name: v.name, category: v.category, neighborhood: 'Çınaraltı', distance_m: d, here: d <= v.r,
+    return { id: v.id, saved: this.saved.has(v.id), name: v.name, category: v.category, neighborhood: 'Çınaraltı', distance_m: d, here: d <= v.r,
       rating: r.length ? Math.round((r.reduce((a, b) => a + b) / r.length) * 10) / 10 : null, rating_count: r.length,
       active_count: v.log.filter((c) => c.until > Date.now()).length };
   }
   private mini(ids: string[]) { return ids.map((id) => this.venues.find((v) => v.id === id)!).filter(Boolean).map((v) => ({ id: v.id, name: v.name, category: v.category })); }
-  private details(e: Extra) { return { gender: e.gender, job: e.job, intent: e.intent, interests: e.interests, prompts: e.prompts, since: e.since, stats: e.stats, venues: this.mini(e.fav), common: e.interests.filter((x) => this.profile.interests.includes(x)) }; }
+  private details(e: Extra) { return { status: e.status, gender: e.gender, job: e.job, intent: e.intent, interests: e.interests, prompts: e.prompts, since: e.since, stats: e.stats, venues: this.mini(e.fav), common: e.interests.filter((x) => this.profile.interests.includes(x)) }; }
   private mineFull() { const v = this.venues.flatMap((x) => x.log).filter((c) => c.user_id === 'me'); return this.profile && { ...this.profile, gender: this.filters.show_gender ? this.filters.gender : null, common: [], venues: this.mini(this.profile.fav), stats: { checkins: v.length, rated: v.filter((c) => c.rating).length } }; }
   private near(p: (typeof people)[number]): Card {
     const c = this.checkin, venue = !!c?.venue_id && c.venue_id === p.venue, hood = !!c && p.hood;
-    return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood, job: more[p.id]!.job, interests: more[p.id]!.interests, common: this.details(more[p.id]!).common,
+    return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood, job: more[p.id]!.job, status: more[p.id]!.status, interests: more[p.id]!.interests, common: this.details(more[p.id]!).common,
       proximity: venue ? 'Aynı mekânda' : hood ? 'Aynı mahallede' : p.proximity || '2 km’den yakın' };
   }
 
@@ -101,14 +103,14 @@ export class Demo implements Backend {
     const until = () => new Date(Date.now() + 3 * 36e5).toISOString();
     const endVisit = () => { for (const v of this.venues) for (const c of v.log) if (c.user_id === 'me') c.until = 0; };
     switch (fn) {
-      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, filters: this.filters, checkin: this.checkin };
+      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, visibility: this.visibility, filters: this.filters, checkin: this.checkin };
       case 'save_profile': {
         if (!a.p_photos?.length) fail('photo_required');
         const birth = this.profile?.birth_date ?? a.p_birth_date, t = new Date(), b = new Date(birth);
         const age = t.getFullYear() - b.getFullYear() - (t < new Date(t.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
         if (!birth || Number.isNaN(+b)) fail('bad_birth_date');
         if (age < 18) fail('underage');
-        this.profile = { job: null, intent: null, interests: [], prompts: [], fav: [], since: '2026-12', ...this.profile, name: a.p_name.trim(), bio: a.p_bio.trim(), birth_date: birth, age, photos: a.p_photos };
+        this.profile = { status: null, job: null, intent: null, interests: [], prompts: [], fav: [], since: '2026-12', ...this.profile, name: a.p_name.trim(), bio: a.p_bio.trim(), birth_date: birth, age, photos: a.p_photos };
         return this.rpc('me');
       }
       case 'ping': {
@@ -116,8 +118,6 @@ export class Demo implements Backend {
         if (!inside) { this.checkin = null; endVisit(); }
         return { in_city: inside, city: inside ? 'Demo Şehri' : null, neighborhood: inside ? 'Çınaraltı' : null, district: inside ? 'Merkez' : null };
       }
-      case 'nearby_venues': this.city(); return this.venues.map((v) => this.json(v)).sort((x, y) => x.distance_m - y.distance_m);
-      case 'search_venues': { this.city(); const q = a.p_query.toLocaleLowerCase('tr'); return this.venues.filter((v) => v.name.toLocaleLowerCase('tr').includes(q)).map((v) => this.json(v)); }
       case 'venue': {
         this.city(); const v = find(a.p_id), hereNow = this.checkin?.venue_id === v.id;
         return { ...this.json(v), here_now: hereNow, photos: v.photos.filter((p) => !this.blocked.has(p.user_id)),
@@ -127,14 +127,16 @@ export class Demo implements Backend {
       case 'check_in_neighborhood':
         this.city(); endVisit();
         this.checkin = { id: 'x' + ++this.n, kind: 'neighborhood', venue_id: null, name: 'Çınaraltı', expires_at: until(), hood: true };
+        this.past.unshift({ id: this.checkin.id, venue_id: null, name: 'Çınaraltı', category: null, city: 'Demo Şehri', rating: null, comment: null, at: new Date().toISOString(), active: true, photos: [] });
         return this.rpc('me');
       case 'check_in_venue': {
         this.city(); const v = find(a.p_venue);
         if (meters(this.here(a), v) > v.r) fail('not_at_venue');
         endVisit();
-        v.log.unshift({ ...this.v('me', this.profile.name, a.p_rating, a.p_comment || null, 3) });
+        const cid = 'x' + ++this.n; v.log.unshift({ ...this.v('me', this.profile.name, a.p_rating, a.p_comment || null, 3), id: cid });
+        this.past.unshift({ id: cid, venue_id: v.id, name: v.name, category: v.category, city: 'Demo Şehri', rating: a.p_rating, comment: a.p_comment || null, at: new Date().toISOString(), active: true, photos: a.p_photos ?? [] });
         for (const p of a.p_photos ?? []) v.photos.unshift({ id: ++this.n, path: p, user_id: 'me' });
-        this.checkin = { id: 'x' + ++this.n, kind: 'venue', venue_id: v.id, name: v.name, expires_at: until(), hood: true };
+        this.checkin = { id: cid, kind: 'venue', venue_id: v.id, name: v.name, expires_at: until(), hood: true };
         return this.rpc('me');
       }
       case 'check_out': this.checkin = null; endVisit(); return this.rpc('me');
@@ -143,7 +145,7 @@ export class Demo implements Backend {
         this.venues.push(v); return this.json(v);
       }
       case 'discover': {
-        this.city();
+        this.city(); if (this.visibility === 'paused') return [];
         const rank = (c: Card) => (c.proximity === 'Aynı mekânda' ? 0 : c.close ? 1 : 2);
         return people.filter((p) => !this.seen.has(p.id) && !this.blocked.has(p.id) && (!this.filters.want.length || this.filters.want.includes(more[p.id]!.gender!)) && p.age >= this.filters.age_min && p.age <= this.filters.age_max).map((p) => this.near(p)).sort((x, y) => rank(x) - rank(y));
       }
@@ -152,21 +154,45 @@ export class Demo implements Backend {
         const had = this.matches.find((m) => m.user_id === a.p_to); if (had) return { matched: true, match_id: had.id };
         const p = people.find((x) => x.id === a.p_to)!;
         if (!a.p_like || p.id === 'p4' || p.id === 'p6') return { matched: false, match_id: null };
-        const m = { id: 'm' + p.id, user_id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, created_at: new Date().toISOString(), unread: 0, last: null, log: [], readTo: 0 };
+        const m = { id: 'm' + p.id, user_id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, created_at: new Date().toISOString(), unread: 0, last: null, my_turn: false, log: [] as Message[], readTo: 0 };
+        if (a.p_note) m.log.push(this.msg(true, a.p_note));
         this.matches.unshift(m); return { matched: true, match_id: m.id };
       }
-      case 'matches': this.city(); return this.matches.map(({ log, readTo, ...m }) => ({ ...m, last: log.at(-1) ?? null, unread: log.filter((g) => !g.mine && g.id > readTo).length }));
+      case 'matches': this.city(); return this.matches.map(({ log, readTo, ...m }) => ({ ...m, last: log.at(-1) ?? null, my_turn: !!log.length && !log.at(-1)!.mine, unread: log.filter((g) => !g.mine && g.id > readTo).length }));
       case 'messages': {
         this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match');
-        const r = m.log.filter((g) => g.id > (a.p_after ?? 0)); m.readTo = m.log.at(-1)?.id ?? 0; return r;
+        m.readTo = m.log.at(-1)?.id ?? 0; return a.p_before ? [] : m.log.filter((g) => g.rev > (a.p_rev ?? 0)).map((g) => ({ ...g }));
       }
-      case 'send_message': {
-        this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match');
-        const g = { id: ++this.n, mine: true, body: a.p_body.trim(), at: new Date().toISOString() }; m.log.push(g);
-        const p = people.find((x) => x.id === m.user_id)!, next = p.replies[m.log.filter((x) => !x.mine).length];
-        if (next) setTimeout(() => m.log.push({ id: ++this.n, mine: false, body: next, at: new Date().toISOString() }), 1800);
-        return g;
+      case 'send_message': case 'propose_meetup': {
+        this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match'), p = people.find((x) => x.id === m.user_id)!;
+        if (fn === 'propose_meetup') {
+          const v = find(a.p_venue), g = this.msg(true, 'Buluşma önerisi: ' + v.name); g.kind = 'meetup'; g.meetup = { venue_id: v.id, venue: v.name, category: v.category, neighborhood: 'Çınaraltı', starts_at: a.p_at, status: 'open' }; m.log.push(g);
+          setTimeout(() => { if (g.meetup!.status === 'open') { g.meetup = { ...g.meetup!, status: 'accepted' }; g.rev = ++this.n; m.log.push(this.msg(false, 'Olur, orada görüşürüz!')); } }, 2500); return { ...g };
+        }
+        const g = this.msg(true, a.p_body.trim()); m.log.push(g);
+        const next = p.replies[m.log.filter((x) => !x.mine).length];
+        setTimeout(() => { if (m.log.filter((x) => x.mine).length === 2) { g.their_reaction = '❤️'; g.rev = ++this.n; } if (next) m.log.push(this.msg(false, next)); }, 1800);
+        return { ...g };
       }
+      case 'react': case 'unsend_message': case 'answer_meetup': {
+        const g = this.matches.flatMap((x) => x.log).find((x) => x.id === a.p_message) ?? fail('not_found');
+        if (fn === 'react') g.my_reaction = a.p_emoji; else if (fn === 'unsend_message') { g.body = 'Mesaj geri alındı'; g.gone = true; g.my_reaction = g.their_reaction = null; } else g.meetup = { ...g.meetup!, status: a.p_answer };
+        g.rev = ++this.n; return { ...g };
+      }
+      case 'set_visibility': this.visibility = a.p_mode; return null;
+      case 'set_status': if (a.p_text && /(\d[\s().+/-]*){10,}|https?:|www\.|\.com\b/i.test(a.p_text)) fail('no_contact_status'); this.profile.status = a.p_text?.trim() || null; return this.rpc('me');
+      case 'toggle_saved': return this.saved.has(a.p_venue) ? !this.saved.delete(a.p_venue) : !!this.saved.add(a.p_venue);
+      case 'find_venues': {
+        this.city(); const q = (a.p_query ?? '').toLocaleLowerCase('tr'); let l = this.venues.map((v) => this.json(v)).filter((v) => v.name.toLocaleLowerCase('tr').includes(q) && (!a.p_category || v.category === a.p_category)).sort((x, y) => x.distance_m - y.distance_m);
+        if (a.p_sort === 'busy') l = l.filter((v) => v.active_count).sort((x, y) => y.active_count - x.active_count);
+        if (a.p_sort === 'rating') l = l.filter((v) => v.rating).sort((x, y) => y.rating! - x.rating!);
+        return a.p_sort === 'saved' ? l.filter((v) => v.saved) : l;
+      }
+      case 'my_checkins': return a.p_before ? [] : this.past;
+      case 'delete_checkin': { this.past = this.past.filter((x) => x.id !== a.p_id); for (const v of this.venues) v.log = v.log.filter((c) => c.id !== a.p_id); if (this.checkin?.id === a.p_id) this.checkin = null; return []; }
+      case 'my_stats': { const p = this.past, h = (x: any) => new Date(x.at).getHours(), n = (l: any[]) => new Set(l).size, vs = p.filter((x) => x.venue_id);
+        return { checkins: p.length, venues: n(vs.map((x) => x.venue_id)), hoods: p.length ? 1 : 0, categories: n(vs.map((x) => x.category)), rated: n(vs.filter((x) => x.rating).map((x) => x.venue_id)), photos: p.flatMap((x) => x.photos).length, mornings: p.filter((x) => h(x) >= 5 && h(x) < 9).length, nights: p.filter((x) => h(x) >= 22).length, regular: Math.max(0, ...vs.map((x) => vs.filter((y) => y.venue_id === x.venue_id).length)) }; }
+      case 'export_me': return { tarih: new Date().toISOString(), profil: this.profile, checkinler: this.past };
       case 'city_messages': this.city(); return this.room.filter((g) => g.id > (a.p_after ?? 0) && !this.blocked.has(g.user_id));
       case 'send_city_message': {
         this.city(); const body = a.p_body.trim().replace(/\s+/g, ' ');
