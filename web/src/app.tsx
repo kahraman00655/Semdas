@@ -6,7 +6,7 @@ import { getSpot, setSpot, SPOTS } from './demo';
 import { Discover } from './discover';
 import { AppError, codeOf, textFor, textOf } from './errors';
 import { MeScreen } from './me';
-import { locate, openSettings } from './native';
+import { buzz, locate, openSettings } from './native';
 import { Places, VenuePage } from './places';
 import { PersonPage } from './person';
 import { ProfileForm } from './profile-form';
@@ -24,6 +24,8 @@ export function App({ api }: { api: Backend }) {
   const [ready, setReady] = useState(api.demo || asked()); const [place, setPlace] = useState<Place | null>(null); const [problem, setProblem] = useState('');
   const [tab, setTab] = useState<Tab>('kesfet'); const [stack, setStack] = useState<Sheet[]>([]); const [status, setStatus] = useState<CityStatus | null>(null); const [tick, setTick] = useState(0);
   const [matches, setMatches] = useState<Match[] | null>(null); const [note, setNote] = useState(''); const [boot, setBoot] = useState('');
+  // Uygulama açıkken gelen haber: başka ekrandayken üstte kısa süre görünür, dokununca sohbet açılır.
+  const [news, setNews] = useState<{ id: string; name: string; photo?: string; text: string } | null>(null); const seen = useRef<Map<string, string> | null>(null); const own = useRef(new Set<string>());
   const [leaving, setLeaving] = useState(false); const [account, setAccount] = useState(false);
   const lastPing = useRef(0); const pinging = useRef<Promise<void> | null>(null); const noteTimer = useRef<any>(0);
   const now = useNow(20000);
@@ -32,7 +34,7 @@ export function App({ api }: { api: Backend }) {
   const loadMe = useCallback(async () => { setBoot(''); try { setMe(await api.rpc<Me>('me')); } catch (e) { setBoot(textOf(e)); } }, [api]);
 
   useEffect(() => {
-    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setStack([]); setStatus(null); setAccount(false); };
+    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setStack([]); setStatus(null); setAccount(false); setNews(null); seen.current = null; };
     addEventListener('semtdas:out', out); return () => removeEventListener('semtdas:out', out);
   }, []);
   useEffect(() => { if (inside) loadMe(); }, [inside, loadMe]);
@@ -46,7 +48,7 @@ export function App({ api }: { api: Backend }) {
   })()), [api, loadMe]);
 
   const call = useCallback(async <T = any,>(fn: string, args?: Record<string, unknown>): Promise<T> => {
-    try { return await api.rpc<T>(fn, args); }
+    try { const r: any = await api.rpc<T>(fn, args); if (fn === 'swipe' && r?.matched) own.current.add(r.match_id); return r; }
     catch (e) {
       const c = codeOf(e);
       if (c === 'location_stale') { await refreshPlace(); return api.rpc<T>(fn, args); }
@@ -72,6 +74,17 @@ export function App({ api }: { api: Backend }) {
 
   // Karşı taraf eşleşmeyi kaldırırsa açık sohbet yığından da çıksın.
   useEffect(() => { if (matches) setStack((s) => (s.every((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)) ? s : s.filter((x) => x.k !== 'sohbet' || matches.some((m) => m.id === x.id)))); }, [matches]);
+
+  const watching = useRef<(id: string) => boolean>(() => false); watching.current = (id: string) => (stack.at(-1)?.k === 'sohbet' && stack.at(-1)!.id === id) || (tab === 'sohbet' && !stack.length);
+  useEffect(() => {
+    if (!matches) return;
+    const key = (m: Match) => `${m.last?.at ?? ''}|${m.last?.body ?? ''}`, before = seen.current; seen.current = new Map(matches.map((m) => [m.id, key(m)])); if (!before) return;
+    const m = matches.find((x) => (before.has(x.id) ? before.get(x.id) !== key(x) && ((x.last && !x.last.mine && x.unread > 0) || x.news) : !own.current.has(x.id)) && !watching.current(x.id)); if (!m) return;
+    setNews({ id: m.id, name: m.name, photo: m.photos[0], text: before.has(m.id) ? m.last!.body : 'Eşleştiniz. İlk mesajı sen yaz.' }); buzz('onay');
+  }, [matches]);
+  useEffect(() => { if (!news) return; const t = setTimeout(() => setNews(null), 6000); return () => clearTimeout(t); }, [news]);
+  // Uygulama simgesine basılı tutunca çıkan kısayollar.
+  useEffect(() => { const f = (t: string) => { if (['kesfet', 'checkin', 'sohbet', 'profil'].includes(t)) { setTab(t as Tab); setStack([]); } }; (window as any).__semtdasTab = f; f(location.hash.slice(1)); }, []);
 
   const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: (id) => setStack(push('mekan', id)), go: setTab, openCity: () => setStack(push('sehir')), openPerson: (id) => setStack(push('kisi', id)), tick, changed: () => { setTick((n) => n + 1); loadMatches(); },
     openChat: (id) => { loadMatches().then(() => setStack((s) => push('sohbet', id)(s.filter((x) => x.k !== 'kisi')))); } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
@@ -118,7 +131,7 @@ export function App({ api }: { api: Backend }) {
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);
 
-  return <div className="app">{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div>;
+  return <div className="app">{news && active && <button type="button" className="haber" onClick={() => { ctx?.openChat(news.id); setNews(null); }}><img src={api.photoUrl(news.photo ?? '', true)} alt="" /><span className="orta"><b>{news.name}</b><small>{news.text}</small></span></button>}{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div>;
 }
 
 function DemoBar({ onMove }: { onMove(): void }) {
