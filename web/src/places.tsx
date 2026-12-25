@@ -1,24 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { codeOf, textOf } from './errors';
 import { CATEGORIES, catText } from './lists';
-import { locate } from './native';
+import { buzz, locate } from './native';
 import { PhotoPicker } from './profile-form';
 import type { Me, Venue, VenueDetail } from './types';
 import { Button, dist, Empty, Failed, Icon, Loading, Page, ReportSheet, Sheet, Star, left, useApp, useLoad, useNow } from './ui';
 
 const Rating = ({ v }: { v: Venue }) => (v.rating ? <span className="puan"><Star on />{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</span> : null);
 
+const SORTS: [string, string][] = [['near', 'Yakınımda'], ['busy', 'Şu an hareketli'], ['rating', 'En iyi puanlı'], ['saved', 'Gitmek istediklerim']];
+const NONE: Record<string, [string, string]> = { near: ['Kayıtlı mekân yok', 'Oradaysan listeye sen ekleyebilirsin.'], busy: ['Şu an sakin', 'Açık check-in’i olan mekân yok. İlk sen yapabilirsin.'], rating: ['Henüz puanlanan mekân yok', 'Check-in yaparken puan verince burada çıkar.'], saved: ['Listen boş', 'Mekân sayfasında “Gitmek istiyorum”a dokun, burada birikir.'] };
 export function Places() {
-  const { call, me, setMe, toast, place, refreshPlace, openVenue } = useApp();
+  const { call, me, setMe, toast, place, refreshPlace, openVenue, tick } = useApp();
   const [q, setQ] = useState(''); const [asked, setAsked] = useState('');
   useEffect(() => { const t = setTimeout(() => setAsked(q.trim()), 300); return () => clearTimeout(t); }, [q]);
-  const [list, reload, , failed] = useLoad<Venue[]>(() => (asked.length > 1 ? call('search_venues', { p_query: asked }) : call('nearby_venues')), [asked, me.checkin?.id, place]);
+  const [sort, setSort] = useState('near'); const [cat, setCat] = useState<string | null>(null);
+  const [list, reload, , failed] = useLoad<Venue[]>(() => call('find_venues', { p_query: asked, p_category: cat, p_sort: sort }), [asked, sort, cat, me.checkin?.id, place, tick]);
   const [busy, setBusy] = useState(false); const [adding, setAdding] = useState(false);
   const hood = me.checkin?.kind === 'neighborhood';
 
   const checkIn = async () => {
     setBusy(true);
-    try { setMe(await call<Me>('check_in_neighborhood', await locate())); toast('Mahalleye check-in yaptın.'); refreshPlace(true); }
+    try { setMe(await call<Me>('check_in_neighborhood', await locate())); buzz('onay'); toast('Mahalleye check-in yaptın.'); refreshPlace(true); }
     catch (e) { toast(textOf(e)); }
     setBusy(false);
   };
@@ -27,8 +30,9 @@ export function Places() {
       {!hood && <div className="mahalle-kutu"><p>Şu an <b>{place?.neighborhood ?? place?.city}</b> içindesin. Aynı mahallede check-in yapanlar birbirini önde görür.</p>
         <Button kind="sari" busy={busy} disabled={!place?.neighborhood} onClick={checkIn}>Mahalleye check-in yap</Button></div>}
       <div className="arama"><Icon n="ara" size={20} /><input type="search" placeholder="Şehrinde mekân ara" aria-label="Mekân ara" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <h2 className="baslik">{asked.length > 1 ? 'Sonuçlar' : 'Yakınındaki mekânlar'}</h2>
-      {failed ? <Failed text={failed} onRetry={reload} /> : !list ? <Loading /> : !list.length ? <Empty title={asked ? 'Mekân bulunamadı' : 'Yakında kayıtlı mekân yok'} text="Oradaysan listeye sen ekleyebilirsin." /> : (
+      <div className="kaydirmali" role="group" aria-label="Sıralama">{SORTS.map(([k, t]) => <button type="button" className="cip" key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>
+      <div className="kaydirmali" role="group" aria-label="Tür">{CATEGORIES.map(([k, t]) => <button type="button" className="cip ince" key={k} aria-pressed={cat === k} onClick={() => setCat(cat === k ? null : k)}>{t}</button>)}</div>
+      {failed ? <Failed text={failed} onRetry={reload} /> : !list ? <Loading /> : !list.length ? <Empty title={asked ? 'Mekân bulunamadı' : NONE[sort]![0]} text={asked ? 'Oradaysan listeye sen ekleyebilirsin.' : NONE[sort]![1]} /> : (
         <ul className="liste">{list.map((v) => (
           <li key={v.id}><button type="button" onClick={() => openVenue(v.id)}>
             <span className="orta"><b>{v.name}</b><small>{catText(v.category)}{!v.here && `, ${dist(v.distance_m)}`}{v.active_count > 0 && `, ${v.active_count} kişi check-in’de`}</small></span>
@@ -61,10 +65,12 @@ function AddVenue({ onClose, onAdded }: { onClose(): void; onAdded(id: string): 
 
 const when = (d: number) => (d === 0 ? 'bugün' : d === 1 ? 'dün' : d < 7 ? 'bu hafta' : d < 31 ? 'bu ay' : 'daha önce');
 export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
-  const { call, api, me, refreshPlace, toast, openPerson, tick } = useApp();
+  const { call, api, me, refreshPlace, toast, openPerson, tick, changed } = useApp();
   const [v, reload, , failed] = useLoad<VenueDetail>(() => call('venue', { p_id: id }), [id, me.checkin?.id, tick]);
   const [form, setForm] = useState(false); const [report, setReport] = useState<[string, string] | null>(null); const [busy, setBusy] = useState(false);
   const recheck = async () => { setBusy(true); await refreshPlace(); await reload(); setBusy(false); };
+  const [saved, setSaved] = useState<boolean | null>(null); const isSaved = saved ?? v?.saved ?? false;
+  const save = async () => { try { const on = await call<boolean>('toggle_saved', { p_venue: id }); setSaved(on); buzz('tik'); changed(); toast(on ? 'Gitmek istediklerine eklendi.' : 'Listenden çıkarıldı.'); } catch (e) { toast(textOf(e)); } };
   const mine = me.checkin?.venue_id === id; const now = useNow(20000);
   return (
     <Page title={v?.name ?? 'Mekân'} onBack={onBack} right={<button type="button" className="ikon" aria-label="Mekânı şikayet et" onClick={() => setReport(['venue', id])}><Icon n="nokta" /></button>}
@@ -74,6 +80,7 @@ export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
         <div className="mekan-ozet">{v.rating && <strong className="plaka">{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</strong>}
           <div><div className="yildizlar" role="img" aria-label={v.rating ? `5 üzerinden ${v.rating}` : 'Henüz puan yok'}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={22} on={(v.rating ?? 0) >= n - 0.25} />)}</div>
             <p>{v.rating_count ? `${v.rating_count} kişi puanladı` : 'Henüz puan yok'}</p><p>{catText(v.category)}{v.neighborhood && `, ${v.neighborhood}`}</p></div></div>
+        <button type="button" className="kaydet" aria-pressed={isSaved} onClick={save}><Icon n="yer" size={20} fill={isSaved} />{isSaved ? 'Listende' : 'Gitmek istiyorum'}</button>
         {v.photos.length > 0 && <div className="serit">{v.photos.map((p) => <figure key={p.id}><img src={api.photoUrl(p.path)} alt={`${v.name} fotoğrafı`} loading="lazy" />{p.user_id !== me.id && <button type="button" className="ikon" aria-label="Fotoğrafı şikayet et" onClick={() => setReport(['venue_photo', String(p.id)])}><Icon n="nokta" size={18} /></button>}</figure>)}</div>}
         <h3 className="baslik">Son check-in’ler</h3>
         {!v.here_now && v.active_count > 0 && <p className="ipucu">Şu an {v.active_count} kişi burada. Kim olduklarını, sen de check-in yapınca görürsün.</p>}
@@ -95,7 +102,7 @@ function CheckInForm({ v, onClose, onDone }: { v: VenueDetail; onClose(): void; 
     setBusy(true); setErr('');
     try {
       const m = await call<Me>('check_in_venue', { p_venue: v.id, ...(await locate()), p_rating: rating || null, p_comment: comment.trim() || null, p_photos: photos });
-      setMe(m); onDone(); refreshPlace(true);
+      setMe(m); buzz('onay'); onDone(); refreshPlace(true);
     } catch (e) { setErr(textOf(e)); setBusy(false); if (codeOf(e) === 'not_at_venue') refreshPlace(true); }
   };
   return (
