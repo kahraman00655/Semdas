@@ -1,13 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Composer, time } from './chat';
-import { PersonMenu } from './discover';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Composer, Taggable, time } from './chat';
 import { textOf } from './errors';
-import type { CityMessage } from './types';
-import { Button, Empty, Loading, Page, ReportSheet, useApp } from './ui';
+import type { CityMessage, Match } from './types';
+import { Empty, Loading, Page, ReportSheet, useApp } from './ui';
 
-export function CityChat({ onBack }: { onBack(): void }) {
-  const { api, call, toast, place, openChat } = useApp();
-  const [log, setLog] = useState<CityMessage[] | null>(null); const [who, setWho] = useState<CityMessage | null>(null);
+/** Mesajdaki @adları dokunulabilir yapar. */
+function Body({ g, onPerson }: { g: CityMessage; onPerson(id: string): void }) {
+  const names = [...g.mentions].sort((a, b) => b.name.length - a.name.length); const out: React.ReactNode[] = [];
+  let rest = g.body;
+  while (rest) {
+    const next = names.map((m) => ({ m, i: rest.indexOf('@' + m.name) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0];
+    if (!next) { out.push(rest); break; }
+    if (next.i) out.push(rest.slice(0, next.i));
+    out.push(<button type="button" className="etiket" key={out.length} onClick={() => onPerson(next.m.id)}>@{next.m.name}</button>);
+    rest = rest.slice(next.i + next.m.name.length + 1);
+  }
+  return <p>{out}</p>;
+}
+
+export function CityChat({ matches, onBack, onSeen }: { matches: Match[]; onBack(): void; onSeen(): void }) {
+  const { api, call, toast, place, openPerson, tick } = useApp();
+  const [log, setLog] = useState<CityMessage[] | null>(null); const [tag, setTag] = useState<{ who: Taggable; n: number } | null>(null); const seen = useRef(0);
   const [report, setReport] = useState<number | null>(null); const last = useRef(0); const box = useRef<HTMLDivElement>(null); const stick = useRef(true);
   const merge = (add: CityMessage[]) => setLog((l) => { const have = new Set((l ?? []).map((g) => g.id)); return [...(l ?? []), ...add.filter((g) => !have.has(g.id))].sort((a, b) => a.id - b.id).slice(-200); });
 
@@ -17,38 +30,40 @@ export function CityChat({ onBack }: { onBack(): void }) {
       if (document.visibilityState === 'visible') {
         // Dakikada bir tüm liste yenilenir: silinen ve gizlenen mesajlar böylece ekrandan da kalkar.
         const full = n++ % 15 === 0;
-        try { const r = await call<CityMessage[]>('city_messages', { p_after: full ? 0 : last.current }); if (!on) return; last.current = Math.max(last.current, ...r.map((g) => g.id)); full ? setLog(r) : r.length && merge(r); }
+        try { const r = await call<CityMessage[]>('city_messages', { p_after: full ? 0 : last.current }); if (!on) return; last.current = Math.max(last.current, ...r.map((g) => g.id)); if (last.current > seen.current) { seen.current = last.current; call('city_seen', { p_id: last.current }).then(onSeen, () => {}); } full ? setLog(r) : r.length && merge(r); }
         catch (e) { if (on && n === 1) toast(textOf(e)); }
       }
       if (on) t = setTimeout(poll, 4000);
     };
     poll(); return () => { on = false; clearTimeout(t); };
-  }, []);
+  }, [tick]);
   // Kullanıcı eski mesajları okuyorsa yeni mesaj gelince aşağı atlatma.
   useEffect(() => { const s = box.current?.parentElement; if (s && stick.current) s.scrollTop = s.scrollHeight; }, [log]);
   useEffect(() => { const s = box.current?.parentElement; if (!s) return; const f = () => { stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80; }; s.addEventListener('scroll', f); return () => s.removeEventListener('scroll', f); }, [!log]);
 
-  const send = async (body: string) => { const g = await call<CityMessage>('send_city_message', { p_body: body }); stick.current = true; merge([g]); };
-  const like = async (g: CityMessage) => {
-    try { const r = await call<{ matched: boolean; match_id: string }>('swipe', { p_to: g.user_id, p_like: true }); setWho(null); if (r.matched) { toast(`${g.name} ile eşleştiniz.`); openChat(r.match_id); } else toast('Beğendin. O da beğenirse sohbet açılır.'); }
-    catch (e) { toast(textOf(e)); }
-  };
-  const remove = async (id: number) => { try { await call('delete_city_message', { p_id: id }); setLog((l) => (l ?? []).filter((x) => x.id !== id)); setWho(null); toast('Mesajın silindi.'); } catch (e) { toast(textOf(e)); } };
+  // Etiketlenebilecekler: odada yazanlar (en yeni önce) ve eşleştiklerin.
+  const people = useMemo(() => {
+    const all = new Map<string, Taggable>();
+    for (const g of [...(log ?? [])].reverse()) if (!g.mine && !all.has(g.user_id)) all.set(g.user_id, { id: g.user_id, name: g.name, age: g.age, photo: g.photo });
+    for (const m of matches) if (!all.has(m.user_id)) all.set(m.user_id, { id: m.user_id, name: m.name, age: m.age, photo: m.photos[0] ?? null });
+    return [...all.values()];
+  }, [log, matches]);
+  const reply = (g: CityMessage) => setTag((t) => ({ who: { id: g.user_id, name: g.name, age: g.age, photo: g.photo }, n: (t?.n ?? 0) + 1 }));
+  const send = async (body: string, p_mentions: string[]) => { const g = await call<CityMessage>('send_city_message', { p_body: body, p_mentions }); stick.current = true; merge([g]); };
+  const remove = async (id: number) => { try { await call('delete_city_message', { p_id: id }); setLog((l) => (l ?? []).filter((x) => x.id !== id)); toast('Mesajın silindi.'); } catch (e) { toast(textOf(e)); } };
 
   return (
-    <Page title={`${place?.city ?? 'Şehir'} sohbeti`} onBack={onBack} foot={<Composer max={300} onSend={send} />}>
+    <Page title={`${place?.city ?? 'Şehir'} sohbeti`} onBack={onBack} foot={<Composer max={300} onSend={send} people={people} tag={tag} />}>
       {!log ? <Loading /> : <div className="mesajlar sehir" role="log" aria-label="Şehir sohbeti" ref={box}>
         <p className="oda-notu">Bu oda herkese açık. Adres ve telefon paylaşma. Mesajlar 24 saat sonra silinir.</p>
         {!log.length && <Empty title="Oda şu an sessiz" text="İlk mesajı sen yaz." />}
         {log.map((g, i) => { const same = log[i - 1]?.user_id === g.user_id; return (
-          <div key={g.id} className={'oda-satir' + (g.mine ? ' ben-yazdim' : '') + (same ? ' devam' : '')}>
-            {!g.mine && <button type="button" className="oda-foto" tabIndex={same ? -1 : 0} aria-hidden={same} aria-label={`${g.name} seçenekleri`} onClick={() => setWho(g)}>{!same && (g.photo ? <img src={api.photoUrl(g.photo)} alt="" /> : <span />)}</button>}
-            <div className={'balon' + (g.mine ? ' ben' : '')}>{!g.mine && !same && <b>{g.name}, {g.age}</b>}<p>{g.body}</p>
-              <small>{time(g.at)}<button type="button" className="bag" onClick={() => (g.mine ? remove(g.id) : setReport(g.id))}>{g.mine ? 'Sil' : 'Şikayet et'}</button></small></div>
+          <div key={g.id} className={'oda-satir' + (g.mine ? ' ben-yazdim' : '') + (same ? ' devam' : '') + (g.to_me ? ' bana' : '')}>
+            {!g.mine && <button type="button" className="oda-foto" tabIndex={same ? -1 : 0} aria-hidden={same} aria-label={`${g.name}, profilini gör`} onClick={() => openPerson(g.user_id)}>{!same && (g.photo ? <img src={api.photoUrl(g.photo)} alt="" /> : <span />)}</button>}
+            <div className={'balon' + (g.mine ? ' ben' : '')}>{!g.mine && !same && <button type="button" className="kisi-adi" onClick={() => openPerson(g.user_id)}>{g.name}, {g.age}</button>}<Body g={g} onPerson={openPerson} />
+              <small>{time(g.at)}{!g.mine && <button type="button" className="bag" onClick={() => reply(g)}>Yanıtla</button>}<button type="button" className="bag" onClick={() => (g.mine ? remove(g.id) : setReport(g.id))}>{g.mine ? 'Sil' : 'Şikayet et'}</button></small></div>
           </div>); })}
       </div>}
-      {who && <PersonMenu id={who.user_id} name={`${who.name}, ${who.age}`} onClose={() => setWho(null)} onGone={() => setLog((l) => (l ?? []).filter((x) => x.user_id !== who.user_id))}
-        extra={<>{who.photo && <img className="oda-buyuk" src={api.photoUrl(who.photo)} alt={who.name} />}<Button kind="kirmizi" onClick={() => like(who)}>Beğen</Button></>} />}
       {report && <ReportSheet kind="city_message" target={String(report)} onClose={() => setReport(null)} />}
     </Page>
   );

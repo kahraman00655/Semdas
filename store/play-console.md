@@ -22,7 +22,7 @@ Google'ın incelemecisi şehrin dışındadır; inceleme hesabı olmadan yalnız
 2. SQL Editor: `select private.make_reviewer('inceleme@alanadin.com');`
 3. Play Console > Uygulama erişimi alanına e-posta ve şifreyi, talimat olarak şunu yaz:
 
-> The app only works inside supported cities and checks GPS on the server. This review account is placed in a closed demo city from any location, so no special location is needed. Grant the location permission when asked. Discover: swipe or tap "Beğen" to like; every demo profile likes back, so a chat opens. Check-in: open "Köşe Kahve" and tap "Buraya check-in yap". City chat: Sohbetler > Demo Şehri sohbeti. Reporting and blocking: three-dot menu on any profile or chat; in the city chat use "Şikayet et" under a message or tap the sender's photo. Account deletion: Profil > Hesabımı sil. Demo people are fictional and visible only to this account.
+> The app only works inside supported cities and checks GPS on the server. This review account is placed in a closed demo city from any location, so no special location is needed. Grant the location permission when asked. Discover: swipe or tap "Beğen" to like; every demo profile likes back, so a chat opens. Check-in: open "Köşe Kahve" and tap "Buraya check-in yap". City chat: Sohbetler > Demo Şehri sohbeti. Reporting and blocking: three-dot menu on any profile or chat; in the city chat use "Şikayet et" under a message, or tap the sender's photo to open the profile and use its three-dot menu. Account deletion: Profil > Hesabımı sil. Demo people are fictional and visible only to this account.
 
 ## Veri güvenliği yanıtları
 
@@ -55,7 +55,7 @@ AYNI YERDEKİLERİ ÖNCE GÖR
 Aynı mekânda ya da aynı mahallede check-in yapanlar keşfette en önde çıkar.
 
 ŞEHİR SOHBETİ
-O an şehirde olan herkesin yazabildiği tek oda. Mesajlar 24 saat sonra silinir.
+O an şehirde olan herkesin yazabildiği tek oda. @ ile kişileri etiketle, profillerine bak. Mesajlar 24 saat sonra silinir.
 
 KARŞILIKLI BEĞENİDE ÖZEL SOHBET
 İkiniz de beğenirse özel sohbet açılır. Eşleşmediğin kimse sana özelden yazamaz.

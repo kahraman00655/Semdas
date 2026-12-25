@@ -389,3 +389,73 @@ test('inceleme hesabı yalnızca demo şehrinin sohbetini görür', async () => 
   await ping(r, [37.42, -122.08]);
   expect((await rpc(r, 'city_messages')).map((g: any) => g.name)).toEqual(['Selin', 'Emre', 'Zeynep']);
 });
+
+test('profil: aynı şehirdeki ve eşleşilen kişi görülür; engelli, kapatılmış ve başka şehirdeki görülmez', async () => {
+  const a = await user('BakanA', CAFE), b = await user('BakılanB', EAST), far = await user('UzakC', OTHER);
+  const see = (u: string, who: string) => rpc(u, 'person', '$1', [who]);
+  const p = await see(a, b);
+  expect(p).toMatchObject({ name: 'BakılanB', age: 31, me: false, match_id: null, liked: false, can_like: true, close: false, proximity: "10 km'den uzak" });
+  expect(JSON.stringify(p)).not.toMatch(/"lat"|"lon"|birth|1995|city/);
+  expect(await see(a, a)).toMatchObject({ me: true, can_like: false, proximity: null });
+  expect(await code(see(a, far))).toBe('not_found');
+  await swipe(a, b, true);
+  expect((await see(a, b)).liked).toBe(true);
+  expect((await see(b, a)).liked).toBe(false);                    // beğenildiği karşı tarafa söylenmez
+  expect(Object.keys(await see(b, a))).not.toContain('likes_me');
+  const m = (await swipe(b, a, true)).match_id;
+  expect((await see(a, b)).match_id).toBe(m);
+  await rest(b); await ping(b, OTHER);
+  expect(await see(a, b)).toMatchObject({ match_id: m, proximity: null });  // eşleşme başka şehre gitse de profil açılır, yeri söylenmez
+  await rpc(a, 'unmatch', '$1', [m]);
+  expect(await code(see(a, b))).toBe('not_found');
+  await rest(b); await ping(b, CAFE);
+  expect(await see(a, b)).toMatchObject({ match_id: null, can_like: false });
+  await rpc(b, 'block_user', '$1', [a]);
+  expect([await code(see(a, b)), await code(see(b, a))]).toEqual(['not_found', 'not_found']);
+  await rest(a); await ping(a, NOWHERE);
+  expect(await code(see(a, a))).toBe('outside_city');
+});
+
+test('yanlış geçiş 10 dakika içinde geri alınır; beğeni geri alınamaz', async () => {
+  const a = await user('GeriA', CAFE), b = await user('GeriB', CAFE), c = await user('GeriC', CAFE);
+  const names = async () => (await rpc(a, 'discover')).map((x: any) => x.name);
+  await swipe(a, b, false); expect(await names()).not.toContain('GeriB');
+  expect(await rpc(a, 'undo_pass', '$1', [b])).toBe(true); expect(await names()).toContain('GeriB');
+  expect(await rpc(a, 'undo_pass', '$1', [b])).toBe(false);
+  await swipe(a, c, true); expect(await rpc(a, 'undo_pass', '$1', [c])).toBe(false);
+  await swipe(a, b, false); await sql(`update private.swipes set created_at = now() - interval '11 minutes' where from_id = $1 and to_id = $2`, [a, b]);
+  expect(await rpc(a, 'undo_pass', '$1', [b])).toBe(false);
+});
+
+test('etiket: odada yazan ve eşleşilen kişi etiketlenir; uymayan sessizce düşer', async () => {
+  const a = await user('Ayşe Nur', CAFE), b = await user('Berk', CAFE), quiet = await user('Sessiz', CAFE), pal = await user('Eş', CAFE), foe = await user('Küs', CAFE), away = await user('Gitmiş', CAFE);
+  const say = (u: string, t: string, who: string[] = []) => rpc(u, 'send_city_message', '$1,$2::uuid[]', [t, `{${who.join(',')}}`]);
+  const st = (u: string) => rpc(u, 'city_status');
+  for (const [u, t] of [[b, 'ben Berk'], [foe, 'ben Küs'], [away, 'ben Gitmiş'], [a, 'ben Ayşe']] as const) await say(u, t);
+  await swipe(a, pal, true); await swipe(pal, a, true); await rpc(foe, 'block_user', '$1', [a]);
+  await rest(away); await ping(away, OTHER);
+  const tags = async (t: string, who: string[]) => (await say(a, t, who)).mentions.map((x: any) => x.name).sort();
+  expect(await tags('@Berk geliyor musun', [b])).toEqual(['Berk']);
+  expect(await tags('@Eş sen de gel', [pal])).toEqual(['Eş']);
+  expect(await tags('@Sessiz @Küs @Gitmiş selam', [quiet, foe, away])).toEqual([]);
+  expect(await tags('adı yazmayan etiket', [b])).toEqual([]);
+  expect(await code(say(a, 'çok', [b, pal, quiet, foe]))).toBe('too_many_mentions');
+  await sql(`update private.city_messages set created_at = created_at - interval '2 minutes' where sender = $1`, [a]);
+  expect(await tags('@Ayşe Nur kendim', [a])).toEqual([]);
+  expect((await say(b, '@Ayşe Nur evet', [a])).to_me).toBe(false);
+  expect(await st(a)).toMatchObject({ mentions: 1, unread: 0, last: { name: 'Berk', body: '@Ayşe Nur evet', mine: false } });
+  const room = await rpc(a, 'city_messages'), lastId = room.at(-1).id;
+  expect(room.at(-1)).toMatchObject({ to_me: true, mentions: [{ id: a, name: 'Ayşe Nur' }] });
+  await rpc(a, 'city_seen', '$1', [lastId]);
+  expect(await st(a)).toMatchObject({ mentions: 0, unread: 0 });
+  await say(b, 'bir daha'); const g = await say(b, '@Ayşe Nur bak', [a]);
+  expect(await st(a)).toMatchObject({ mentions: 1, unread: 2 });
+  await rpc(a, 'city_seen', '$1', [1]);                            // geriye alınamaz
+  expect(await st(a)).toMatchObject({ mentions: 1, unread: 2 });
+  await rpc(b, 'delete_city_message', '$1', [g.id]);
+  expect(await st(a)).toMatchObject({ mentions: 0, unread: 1 });
+  await say(b, '@Ayşe Nur son', [a]); await rpc(a, 'block_user', '$1', [b]);
+  expect(await st(a)).toMatchObject({ mentions: 0, unread: 0 });
+  await rpc(pal, 'delete_account');
+  expect(JSON.stringify(await rpc(a, 'city_messages'))).not.toContain(pal);
+});

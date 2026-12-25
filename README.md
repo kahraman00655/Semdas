@@ -8,7 +8,7 @@ Bulunduğun şehirde çalışan, check-in tabanlı keşif uygulaması. Android u
 
 ### 1. Sunucu (Supabase)
 1. supabase.com'da yeni proje aç. Bölge olarak Avrupa'yı (örn. Frankfurt) seç.
-2. **SQL Editor**'de sırayla çalıştır: `supabase/migrations/0001_semtdas.sql`, `supabase/migrations/0002_sehir_sohbeti.sql`, `supabase/demo.sql`.
+2. **SQL Editor**'de sırayla çalıştır: `supabase/migrations/0001_semtdas.sql`, `supabase/migrations/0002_sehir_sohbeti.sql`, `supabase/migrations/0003_profil_ve_etiket.sql`, `supabase/demo.sql`.
 3. **Authentication > Emails**: "Confirm signup" ve "Reset password" şablonlarına kodu ekle: `Kodun: {{ .Token }}`. Uygulama bağlantı değil kod ister.
 4. **Authentication > SMTP**: kendi e-posta gönderim hizmetini bağla. Supabase'in hazır göndericisi yalnızca deneme içindir, gerçek kullanıcılara göndermez.
 
@@ -58,6 +58,9 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Check-in süresi | 3 saat; şehirden çıkınca hemen biter |
 | Mesafe gösterimi | Yaklaşık 1 km'lik kareye yuvarlanır, aralık olarak verilir |
 | Şehir sohbeti | O an şehirde olanlar; mesaj 24 saat kalır; dakikada 6, günde 150 mesaj; bağlantı, telefon ve IBAN engelli |
+| Etiketleme | Mesaj başına 3 kişi; yalnızca odada yazmış ya da eşleştiğin, şehirdeki kişiler |
+| Profil görme | Aynı şehirdekiler ve eşleştiğin kişiler |
+| Geçmeyi geri alma | 10 dakika içinde |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
 
 Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbir uygulamada yüzde yüz kanıt değildir. Sonraki adım Play Integrity API'dir.

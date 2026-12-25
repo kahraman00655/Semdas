@@ -16,7 +16,11 @@ export type Match = {
   last: { body: string; mine: boolean; at: string } | null;
 };
 export type Message = { id: number; mine: boolean; body: string; at: string };
-export type CityMessage = { id: number; user_id: string; name: string; age: number; photo: string | null; mine: boolean; body: string; at: string };
+export type CityMessage = { id: number; user_id: string; name: string; age: number; photo: string | null; mine: boolean; body: string; at: string;
+  mentions: { id: string; name: string }[]; to_me: boolean };
+export type CityStatus = { last: { name: string; body: string; mine: boolean } | null; unread: number; mentions: number };
+export type Person = { id: string; name: string; age: number; bio: string; photos: string[]; proximity: string | null; close: boolean;
+  me: boolean; match_id: string | null; liked: boolean; can_like: boolean | null };
 export type Report = {
   id: number; kind: string; reason: string; details: string | null; evidence: any; target_user: string | null; target_name: string | null; at: string; same_target: number;
 };

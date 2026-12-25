@@ -34,9 +34,10 @@ export class Demo implements Backend {
   private profile: any = null; private hide = false; private checkin: (Checkin & { hood: boolean }) | null = null;
   private seen = new Set<string>(); private blocked = new Set<string>();
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
+  private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
-  private say(id: number, who: string, body: string, ago = 0) { const p = people.find((x) => x.id === who)!; return { id, user_id: who, name: p.name, age: p.age, photo: p.photos[0], mine: false, body, at: new Date(Date.now() - ago * 60000).toISOString() }; }
+  private say(id: number, who: string, body: string, ago = 0) { const p = people.find((x) => x.id === who)!; return { id, user_id: who, name: p.name, age: p.age, photo: p.photos[0], mine: false, body, mentions: [] as any[], to_me: false, at: new Date(Date.now() - ago * 60000).toISOString() }; }
   private venues: V[] = [
     { id: 'v1', name: 'Köşe Kahve', category: 'kafe', lat: 0.0502, lon: 0.0501, r: 80, photos: [{ id: 1, path: 'demo/kahve.svg', user_id: 'p1' }],
       log: [this.v('p1', 'Defne', 5, 'Filtre kahvesi çok iyi, sabahları sakin.', 1.8), this.v('p2', 'Emre', 4, 'Arka bahçesi güzel.', 0.7), this.v('p3', 'Selin', 4, null, -1, 3)] },
@@ -133,7 +134,7 @@ export class Demo implements Backend {
         return people.filter((p) => !this.seen.has(p.id) && !this.blocked.has(p.id)).map((p) => this.near(p)).sort((x, y) => rank(x) - rank(y));
       }
       case 'swipe': {
-        this.city(); this.seen.add(a.p_to);
+        this.city(); this.seen.add(a.p_to); if (a.p_like) this.liked.add(a.p_to);
         const had = this.matches.find((m) => m.user_id === a.p_to); if (had) return { matched: true, match_id: had.id };
         const p = people.find((x) => x.id === a.p_to)!;
         if (!a.p_like || p.id === 'p4' || p.id === 'p6') return { matched: false, match_id: null };
@@ -157,11 +158,26 @@ export class Demo implements Backend {
         this.city(); const body = a.p_body.trim().replace(/\s+/g, ' ');
         if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|info|app|xyz|link|site|online|shop|club|vip)\b)/i.test(body) || /(\d[\s().+/-]*){10,}/.test(body)) fail('no_contact');
         if (this.room.some((g) => g.mine && g.body.toLocaleLowerCase('tr') === body.toLocaleLowerCase('tr'))) fail('duplicate');
-        const g = { id: ++this.n, user_id: 'me', name: this.profile.name, age: this.profile.age, photo: this.profile.photos[0] ?? null, mine: true, body, at: new Date().toISOString() };
+        const g = { id: ++this.n, user_id: 'me', name: this.profile.name, age: this.profile.age, photo: this.profile.photos[0] ?? null, mine: true, body, to_me: false,
+          mentions: people.filter((p) => a.p_mentions?.includes(p.id) && body.includes('@' + p.name)).map((p) => ({ id: p.id, name: p.name })), at: new Date().toISOString() };
         this.room.push(g);
-        if (this.room.filter((x) => x.mine).length === 1) setTimeout(() => this.room.push(this.say(++this.n, 'p1', 'Selam, hoş geldin! Köşe Kahve’den yazıyorum.')), 2500);
+        // Etiketlenen kişi (yoksa ilk mesajda Defne) seni etiketleyerek yanıtlar.
+        const who = g.mentions[0]?.id ?? (this.room.filter((x) => x.mine).length === 1 ? 'p1' : null), my = this.profile.name;
+        if (who) setTimeout(() => this.room.push({ ...this.say(++this.n, who, g.mentions.length ? `@${my} buradayım, söyle.` : `@${my} selam, hoş geldin! Köşe Kahve’den yazıyorum.`), mentions: [{ id: 'me', name: my }], to_me: true }), 2500);
         return g;
       }
+      case 'city_seen': this.roomSeen = Math.max(this.roomSeen, a.p_id); return null;
+      case 'city_status': {
+        this.city(); const room = this.room.filter((g) => !this.blocked.has(g.user_id)), fresh = room.filter((g) => g.id > this.roomSeen && !g.mine), l = room.at(-1);
+        return { last: l ? { name: l.name, body: l.body, mine: l.mine } : null, unread: this.roomSeen ? fresh.length : 0, mentions: fresh.filter((g) => g.to_me).length };
+      }
+      case 'person': {
+        this.city(); const m = this.matches.find((x) => x.user_id === a.p_user);
+        if (a.p_user === 'me') return { id: 'me', ...this.profile, proximity: null, close: false, me: true, match_id: null, liked: false, can_like: false };
+        const p = people.find((x) => x.id === a.p_user); if (!p || this.blocked.has(p.id)) return fail('not_found');
+        return { ...this.near(p), me: false, match_id: m?.id ?? null, liked: this.liked.has(p.id), can_like: !m };
+      }
+      case 'undo_pass': return this.seen.has(a.p_to) && !this.liked.has(a.p_to) ? this.seen.delete(a.p_to) : false;
       case 'delete_city_message': this.room = this.room.filter((g) => g.id !== a.p_id); return null;
       case 'unmatch': this.matches = this.matches.filter((m) => m.id !== a.p_match); return null;
       case 'block_user': this.blocked.add(a.p_user); this.matches = this.matches.filter((m) => m.user_id !== a.p_user); return null;

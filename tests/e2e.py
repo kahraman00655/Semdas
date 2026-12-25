@@ -28,7 +28,7 @@ with sync_playwright() as p:
     path=a.evaluate("fetch('/rest/v1/rpc/me',{method:'POST',body:'{}',headers:{authorization:'Bearer '+JSON.parse(localStorage['semtdas.session']).access_token}}).then(r=>r.json()).then(j=>j.profile.photos[0])")
     raw=urllib.request.urlopen(f'{URL}/storage/v1/object/public/photos/{path}').read(); open('/tmp/up.jpg','wb').write(raw); u=Image.open('/tmp/up.jpg')
     assert max(u.size)==1280 and not dict(u.getexif()) and b'GizliKamera' not in raw; step(f'fotoğraf küçültüldü {u.size}, içindeki GPS/kamera bilgisi silindi')
-    b2=signup(B,'Bora'); b2.get_by_role('button',name='Konumu aç').click(); expect(b2.locator('.kart h2').first).to_contain_text('Ayla'); step('Bora, Ayla’yı keşfette gördü')
+    b2=signup(B,'Bora'); b2.get_by_role('button',name='Konumu aç').click(); expect(b2.locator('.kart .plaka').first).to_contain_text('Ayla'); step('Bora, Ayla’yı keşfette gördü')
     # check-in: uzaktan engel
     a.get_by_role('button',name='Check-in',exact=True).click(); expect(a.get_by_text('İnci Kahvesi')).to_be_visible(); a.screenshot(path=f'{OUT}/mekanlar.png')
     rest(); A.set_geolocation(STREET); a.get_by_role('button',name=re.compile('İnci Kahvesi')).click(); a.get_by_role('button',name=re.compile('check-in yap|Konumumu yenile')).first.wait_for()
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     expect(b2.get_by_text('Şimdilik bu kadar')).to_be_visible(); b2.get_by_role('button',name='Sohbetler').click(); expect(b2.get_by_text('Henüz eşleşmen yok')).to_be_visible(); step('tek taraflı beğeni sohbet açmadı')
     a.get_by_role('button',name='Keşfet').click(); a.get_by_role('button',name='Beğen').click(); expect(a.get_by_role('dialog',name='Eşleştiniz')).to_be_visible(); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/eslesme.png')
     a.get_by_role('button',name='Mesaj yaz').click(); a.get_by_role('textbox',name='Mesaj').fill('Selam! Cam kenarındayım.\n<b>kalın mı?</b>'); a.get_by_role('button',name='Gönder').click(); expect(a.locator('.balon.ben')).to_have_count(1); step('karşılıklı beğenide sohbet açıldı')
-    expect(b2.locator('nav .rozet')).to_have_text('1',timeout=20000); b2.get_by_role('button',name=re.compile('Ayla')).click(); expect(b2.locator('.balon p')).to_have_text('Selam! Cam kenarındayım.\n<b>kalın mı?</b>')
+    expect(b2.locator('nav .rozet')).to_have_text('1',timeout=20000); b2.locator('.sohbet-satir button').nth(1).click(); expect(b2.locator('.balon p')).to_have_text('Selam! Cam kenarındayım.\n<b>kalın mı?</b>')
     b2.get_by_role('textbox',name='Mesaj').fill('Geliyorum.'); b2.get_by_role('button',name='Gönder').click(); expect(a.locator('.balon p').nth(1)).to_have_text('Geliyorum.',timeout=8000); a.screenshot(path=f'{OUT}/sohbet.png'); step('mesajlar iki yönde ulaştı, HTML metin olarak kaldı')
     # şehir sohbeti: iki yönlü, bağlantı engeli, silme, engelleme
     a.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name='Sohbetler').click()
@@ -58,9 +58,18 @@ with sync_playwright() as p:
     say(a,'Selam şehir <i>x</i>'); expect(b2.locator('.balon p')).to_have_text('Selam şehir <i>x</i>',timeout=9000)
     say(b2,'kazan.com gelin'); expect(b2.get_by_text('bağlantı, telefon ya da IBAN')).to_be_visible(); expect(b2.get_by_role('textbox',name='Mesaj')).to_have_value('kazan.com gelin')
     say(b2,'Merhaba Ayla'); expect(a.locator('.balon p').nth(1)).to_have_text('Merhaba Ayla',timeout=9000); a.wait_for_timeout(200); a.screenshot(path=f'{OUT}/sehir.png'); step('şehir sohbeti iki yönde çalıştı, bağlantı engellendi')
-    b2.locator('.oda-satir.ben-yazdim').get_by_role('button',name='Sil').click(); expect(b2.locator('.balon')).to_have_count(1)
-    a.get_by_role('button',name='Bora seçenekleri').click(); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/sehir-kisi.png'); a.get_by_role('button',name='Kapat').click()
-    b2.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name=re.compile('^.*Ayla')).last.click(); expect(b2.locator('.balon')).to_have_count(2); step('kendi mesajını sildi')
+    b2.locator('.oda-satir.ben-yazdim').get_by_role('button',name='Sil').click(); expect(b2.locator('.balon')).to_have_count(1); step('kendi mesajını sildi')
+    # @ ile etiketleme: seçiciden seç, karşıda sarı görünsün ve rozet çıksın
+    b2.get_by_role('button',name='Geri').click()
+    a.get_by_role('textbox',name='Mesaj').press_sequentially('Akşam @bo'); expect(a.get_by_role('list',name='Etiketlenecek kişi')).to_be_visible(); a.screenshot(path=f'{OUT}/etiket-sec.png'); a.locator('.etiket-sec button').first.click()
+    expect(a.get_by_role('textbox',name='Mesaj')).to_have_value('Akşam @Bora '); a.keyboard.type('geliyor musun?'); a.get_by_role('button',name='Gönder').click(); expect(a.locator('.ben .etiket')).to_have_text('@Bora')
+    expect(b2.locator('.sehir-kapi .rozet')).to_have_text('@ 1',timeout=20000); expect(b2.locator('nav .rozet')).to_have_text('1'); b2.screenshot(path=f'{OUT}/etiket-rozet.png')
+    b2.get_by_role('button',name=re.compile('Testşehir sohbeti')).click(); expect(b2.locator('.oda-satir.bana .etiket')).to_have_text('@Bora'); b2.locator('.oda-satir.bana').get_by_role('button',name='Yanıtla').click(); expect(b2.get_by_role('textbox',name='Mesaj')).to_have_value('@Ayla '); b2.keyboard.type('evet'); b2.get_by_role('button',name='Gönder').click(); expect(b2.locator('.ben .etiket')).to_have_text('@Ayla'); step('etiketleme, yanıtla ve rozet çalıştı')
+    b2.get_by_role('button',name='Geri').click(); expect(b2.locator('.sehir-kapi .rozet.sari')).to_have_count(0)
+    # profil: şehir sohbetinden ve özel sohbetten
+    a.locator('.oda-satir').get_by_role('button',name='Bora, profilini gör').first.click(); expect(a.get_by_text('Kahve ve uzun yürüyüş severim.')).to_be_visible(); expect(a.get_by_role('button',name='Mesaj yaz')).to_be_visible(); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/profil-sayfa.png'); a.get_by_role('button',name='Mesaj yaz').click(); expect(a.locator('.balon')).to_have_count(2)
+    b2.get_by_role('button',name='Ayla, profilini gör').click(); expect(b2.get_by_text('Kahve ve uzun yürüyüş severim.')).to_be_visible(); b2.get_by_role('button',name='Geri').last.click()
+    b2.locator('.sohbet-satir button').nth(1).click(); expect(b2.locator('.balon')).to_have_count(2); b2.get_by_role('button',name='Ayla, profilini gör').last.click(); expect(b2.get_by_text('Kahve ve uzun yürüyüş severim.')).to_be_visible(); b2.get_by_role('button',name='Geri').last.click(); expect(b2.get_by_role('textbox',name='Mesaj')).to_be_visible(); step('profil şehir sohbetinden, listeden ve özel sohbetten açıldı')
     # şehir dışı kilidi
     rest(); A.set_geolocation(AWAY); a.reload(); expect(a.get_by_text('Burada Semtdaş yok')).to_be_visible(); a.screenshot(path=f'{OUT}/kilitli.png'); a.get_by_role('button',name='Hesabım').click(); expect(a.get_by_role('button',name='Hesabımı sil')).to_be_visible(); step('şehir dışında her şey kilitlendi, hesap silme açık kaldı')
     a.evaluate("document.querySelector('.sayfa .kaydir').scrollTo(0,0)"); a.screenshot(path=f'{OUT}/hesap.png')

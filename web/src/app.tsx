@@ -8,8 +8,9 @@ import { AppError, codeOf, textFor, textOf } from './errors';
 import { MeScreen } from './me';
 import { locate, openSettings } from './native';
 import { Places, VenuePage } from './places';
+import { PersonPage } from './person';
 import { ProfileForm } from './profile-form';
-import type { Backend, Match, Me, Place } from './types';
+import type { Backend, CityStatus, Match, Me, Place } from './types';
 import { AppCtx, Button, Confirm, Ctx, Icon, left, Loading, Page, Plate, Tab, useNow } from './ui';
 
 const ASKED = 'semtdas.konum';
@@ -18,7 +19,7 @@ const asked = () => { try { return localStorage.getItem(ASKED) === '1'; } catch 
 export function App({ api }: { api: Backend }) {
   const [inside, setInside] = useState(api.signedIn()); const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(api.demo || asked()); const [place, setPlace] = useState<Place | null>(null); const [problem, setProblem] = useState('');
-  const [tab, setTab] = useState<Tab>('kesfet'); const [venue, setVenue] = useState(''); const [chat, setChat] = useState(''); const [city, setCity] = useState(false);
+  const [tab, setTab] = useState<Tab>('kesfet'); const [venue, setVenue] = useState(''); const [chat, setChat] = useState(''); const [city, setCity] = useState(false); const [person, setPerson] = useState(''); const [status, setStatus] = useState<CityStatus | null>(null); const [tick, setTick] = useState(0);
   const [matches, setMatches] = useState<Match[] | null>(null); const [note, setNote] = useState(''); const [boot, setBoot] = useState('');
   const [leaving, setLeaving] = useState(false); const [account, setAccount] = useState(false);
   const lastPing = useRef(0); const pinging = useRef<Promise<void> | null>(null); const noteTimer = useRef<any>(0);
@@ -28,13 +29,13 @@ export function App({ api }: { api: Backend }) {
   const loadMe = useCallback(async () => { setBoot(''); try { setMe(await api.rpc<Me>('me')); } catch (e) { setBoot(textOf(e)); } }, [api]);
 
   useEffect(() => {
-    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setVenue(''); setChat(''); setCity(false); setAccount(false); };
+    const out = () => { setInside(false); setMe(null); setPlace(null); setMatches(null); setProblem(''); setTab('kesfet'); setVenue(''); setChat(''); setCity(false); setPerson(''); setStatus(null); setAccount(false); };
     addEventListener('semtdas:out', out); return () => removeEventListener('semtdas:out', out);
   }, []);
   useEffect(() => { if (inside) loadMe(); }, [inside, loadMe]);
 
   const refreshPlace = useCallback((silent = false) => (pinging.current ??= (async () => {
-    try { const p = await api.rpc<Place>('ping', await locate()); lastPing.current = Date.now(); setPlace(p); setProblem(''); if (!p.in_city) { setVenue(''); setChat(''); setCity(false); }
+    try { const p = await api.rpc<Place>('ping', await locate()); lastPing.current = Date.now(); setPlace(p); setProblem(''); if (!p.in_city) { setVenue(''); setChat(''); setCity(false); setPerson(''); }
       // Beklenmez: beklenirse bu sırada istenen yeni konum isteği yutulur ve ekran bekler durumda kalır.
       api.rpc<Me>('me').then(setMe, () => {}); }
     catch (e) { const c = codeOf(e); if (c === 'banned') loadMe(); else if (!silent || c === 'mock_location') setProblem(c); }
@@ -63,13 +64,14 @@ export function App({ api }: { api: Backend }) {
 
   const active = profiled && !!place?.in_city;
   const loadMatches = useCallback(async () => { try { setMatches(await call<Match[]>('matches')); } catch { /* bir sonraki yoklamada */ } }, [call]);
-  useEffect(() => { if (!active) return; loadMatches(); const t = setInterval(() => document.visibilityState === 'visible' && loadMatches(), 15000); return () => clearInterval(t); }, [active, loadMatches]);
+  const loadStatus = useCallback(async () => { try { setStatus(await call<CityStatus>('city_status')); } catch { /* bir sonraki yoklamada */ } }, [call]);
+  useEffect(() => { if (!active) return; const all = () => { loadMatches(); loadStatus(); }; all(); const t = setInterval(() => document.visibilityState === 'visible' && all(), 15000); return () => clearInterval(t); }, [active, loadMatches, loadStatus]);
 
-  const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: setVenue, go: setTab, openCity: () => setCity(true),
-    openChat: (id) => { loadMatches().then(() => { setCity(false); setChat(id); }); } }), [api, me, place, call, refreshPlace, toast, loadMatches]);
+  const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: setVenue, go: setTab, openCity: () => setCity(true), openPerson: setPerson, tick, changed: () => { setTick((n) => n + 1); loadMatches(); },
+    openChat: (id) => { loadMatches().then(() => { setCity(false); setPerson(''); setChat(id); }); } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
 
   const checkin = me?.checkin && +new Date(me.checkin.expires_at) > now ? me.checkin : null;
-  const unread = (matches ?? []).reduce((n, m) => n + m.unread, 0); const open = matches?.find((m) => m.id === chat);
+  const unread = (matches ?? []).reduce((n, m) => n + m.unread, 0) + (status?.mentions ?? 0); const open = matches?.find((m) => m.id === chat);
   let body: React.ReactNode;
 
   if (!inside) body = <Auth api={api} onIn={() => setInside(true)} />;
@@ -96,12 +98,13 @@ export function App({ api }: { api: Backend }) {
     <AppCtx.Provider value={ctx}>
       {checkin ? <Plate active title={checkin.name} sub={<>{left(checkin.expires_at, now)} kaldı</>}><button type="button" className="ayril" onClick={() => setLeaving(true)}>Ayrıl</button></Plate>
         : <Plate title={place.neighborhood ?? place.city ?? ''} sub={[place.district, place.city].filter(Boolean).join(', ')} />}
-      <main>{tab === 'kesfet' && <Discover />}{tab === 'checkin' && <Places />}{tab === 'sohbet' && <Matches list={matches} />}{tab === 'profil' && <MeScreen />}</main>
+      <main>{tab === 'kesfet' && <Discover />}{tab === 'checkin' && <Places />}{tab === 'sohbet' && <Matches list={matches} status={status} />}{tab === 'profil' && <MeScreen />}</main>
       <nav aria-label="Ana menü">{([['kesfet', 'Keşfet'], ['checkin', 'Check-in'], ['sohbet', 'Sohbetler'], ['profil', 'Profil']] as [Tab, string][]).map(([k, t]) => (
         <button type="button" key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}><Icon n={k} fill={false} />{t}{k === 'sohbet' && unread > 0 && <span className="rozet" aria-label={`${unread} okunmamış`}>{unread}</span>}</button>))}</nav>
       {venue && <VenuePage id={venue} onBack={() => setVenue('')} />}
-      {city && <CityChat onBack={() => setCity(false)} />}
+      {city && <CityChat matches={matches ?? []} onSeen={loadStatus} onBack={() => { setCity(false); loadStatus(); }} />}
       {open && <Chat match={open} onBack={() => setChat('')} onChange={loadMatches} />}
+      {person && <PersonPage key={person} id={person} onBack={() => setPerson('')} />}
       {leaving && <Confirm title="Check-in bitsin mi?" text="Aynı yerdekiler seni artık önde görmez. İstersen yeniden check-in yapabilirsin." action="Check-in’i bitir" onClose={() => setLeaving(false)}
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);

@@ -23,6 +23,7 @@ const TEXT: Record<string, string> = {
   like_limit: 'Bugünkü 100 beğeni hakkın doldu. Yarın devam edebilirsin.',
   not_found: 'Bu içerik artık yok.', no_match: 'Bu sohbet kapanmış.', bad_message: 'Mesaj 1-1000 karakter olmalı.',
   bad_city_message: 'Mesaj 1-300 karakter olmalı.', no_contact: 'Şehir sohbetinde bağlantı, telefon ya da IBAN paylaşılamaz.',
+  too_many_mentions: 'Bir mesajda en fazla 3 kişiyi etiketleyebilirsin.',
   duplicate: 'Bu mesajı az önce yazdın.',
   bad_comment: 'Yorum en fazla 280 karakter olabilir.', too_many_photos: 'En fazla 3 fotoğraf ekleyebilirsin.',
   bad_category: 'Bir tür seç.', image: 'Bu dosya açılamadı. JPEG ya da PNG bir fotoğraf seç.',

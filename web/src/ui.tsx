@@ -8,7 +8,9 @@ export type Ctx = {
   call<T = any>(fn: string, args?: Record<string, unknown>): Promise<T>;
   refreshPlace(silent?: boolean): Promise<void>;
   toast(text: string): void;
-  openChat(matchId: string): void; openCity(): void; openVenue(id: string): void; go(tab: Tab): void;
+  openChat(matchId: string): void; openCity(): void; openPerson(id: string): void;
+  /** Beğeni, engel ya da eşleşme değişti: açık listeler kendini yeniler. */
+  changed(): void; tick: number; openVenue(id: string): void; go(tab: Tab): void;
 };
 export type Tab = 'kesfet' | 'checkin' | 'sohbet' | 'profil';
 export const AppCtx = createContext<Ctx>(null as any);
@@ -26,6 +28,7 @@ const PATHS: Record<string, React.ReactNode> = {
   nokta: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
   arti: <path d="M12 5v14M5 12h14" />,
   ara: <><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>,
+  'geri-al': <path d="M9 7H15a5 5 0 0 1 0 10H7M9 7l3.5-3.5M9 7l3.5 3.5" />,
   sehir: <path d="M3 21h18M5 21V9l5-3v15M10 21V11h9v10M13 14.5h3M13 18h3" />,
   kamera: <><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   gonder: <path d="M4 12l16-7-5 15-3-6z" />,
@@ -71,11 +74,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
   );
 }
 
-export function Page({ title, onBack, right, children, foot }: { title: string; onBack(): void; right?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode }) {
+export function Page({ title, onBack, right, children, foot, photo, onTitle }: { title: string; onBack(): void; right?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode; photo?: string; onTitle?(): void }) {
   useBack(onBack);
   return (
     <section className="sayfa" aria-label={title}>
-      <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button><h2>{title}</h2>{right ?? <span className="ikon" />}</div>
+      <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button>{onTitle ? <h2><button type="button" className="baslik-kisi" onClick={onTitle} aria-label={`${title}, profilini gör`}>{photo && <img src={photo} alt="" />}{title}</button></h2> : <h2>{title}</h2>}{right ?? <span className="ikon" />}</div>
       <div className="kaydir">{children}</div>
       {foot && <div className="sayfa-alt">{foot}</div>}
     </section>
@@ -85,6 +88,7 @@ export function Page({ title, onBack, right, children, foot }: { title: string; 
 export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
   return <div className="bos"><h2>{title}</h2><p>{text}</p>{children}</div>;
 }
+export const Failed = ({ text, onRetry }: { text: string; onRetry(): void }) => <Empty title="Yüklenemedi" text={text}><Button kind="ikincil" onClick={onRetry}>Yeniden dene</Button></Empty>;
 export const Loading = () => <div className="bos"><span className="donen buyuk" role="status" aria-label="Yükleniyor" /></div>;
 
 export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes(): Promise<void>; onClose(): void }) {
@@ -115,18 +119,19 @@ export function ReportSheet({ kind, target, onClose }: { kind: string; target: s
   );
 }
 
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[], every = 0) {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   const { toast } = useApp();
-  const [data, setData] = useState<T | null>(null);
-  const fn = useRef(load); fn.current = load;
-  const run = async (quiet = false) => { try { setData(await fn.current()); } catch (e: any) { if (!quiet) toast(e.message); } };
+  const [data, setData] = useState<T | null>(null); const [failed, setFailed] = useState('');
+  const fn = useRef(load); fn.current = load; const has = useRef(false); has.current = data !== null;
+  // Ekranda veri varken hata kısa bildirimle söylenir; hiç veri yoksa ekran "Yeniden dene" gösterir.
+  const fail = (e: any) => (has.current ? toast(e.message) : setFailed(e.message));
+  const run = async () => { setFailed(''); try { setData(await fn.current()); } catch (e) { fail(e); } };
   useEffect(() => {
-    let on = true;
-    fn.current().then((d) => on && setData(d), (e) => on && toast(e.message));
-    const t = every ? setInterval(() => document.visibilityState === 'visible' && run(true), every) : 0;
-    return () => { on = false; clearInterval(t); };
+    let on = true; setFailed('');
+    fn.current().then((d) => on && setData(d), (e) => on && fail(e));
+    return () => { on = false; };
   }, deps);
-  return [data, run, setData] as const;
+  return [data, run, setData, failed] as const;
 }
 export function useNow(ms: number) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((n) => n + 1), ms); return () => clearInterval(t); }, [ms]); return Date.now(); }
 export const left = (iso: string, now: number) => { const m = Math.max(0, Math.ceil((+new Date(iso) - now) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ''}` : `${m} dk`; };
