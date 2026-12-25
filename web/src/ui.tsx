@@ -35,6 +35,9 @@ const PATHS: Record<string, React.ReactNode> = {
   gonder: <path d="M4 12l16-7-5 15-3-6z" />,
   not: <path d="M4 20l1-4.5L16.5 4l3.500 3.5L8.500 19z" />,
   takvim: <><rect x="4" y="5.5" width="16" height="15" rx="2" /><path d="M4 10h16M8.500 3v4M15.500 3v4" /></>,
+  onay: <path d="M5 12.500l4.500 4.500L19 7" />,
+  soru: <><path d="M4 5h16v11H11l-5 4v-4H4z" /><path d="M10 8.800a2 2 0 1 1 2.700 1.900c-.5.2-.7.5-.7 1" /></>,
+  yol: <path d="M12 3l9 9-9 9-9-9zM9 14v-3h5M12.500 9l2 2-2 2" />,
   yer: <path d="M6 4h12v17l-6-4.500L6 21z" />,
   kilit: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };

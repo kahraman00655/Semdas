@@ -4,7 +4,7 @@ import { AppError } from './errors';
 import type { Fix } from './types';
 
 type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; bars(darkStatus: boolean, darkNav: boolean): void;
-  share?(text: string): void; buzz?(kind: string): void; saveFile?(name: string, text: string): void };
+  share?(text: string): void; buzz?(kind: string): void; saveFile?(name: string, text: string): void; calendar?(title: string, place: string, start: string): void };
 const bridge: Bridge | undefined = (window as any).SemtdasNative;
 export const isAndroid = !!bridge;
 
@@ -39,6 +39,9 @@ export async function share(text: string): Promise<'shared' | 'copied' | 'failed
   try { if (navigator.share) { await navigator.share({ text }); return 'shared'; } } catch (e: any) { if (e?.name === 'AbortError') return 'shared'; }
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
 }
+/** Yol tarifi: telefonda harita uygulamasını kişi seçer, tarayıcıda Google Haritalar açılır. Yalnızca mekânın yeri gönderilir. */
+export const directions = (v: { lat: number; lon: number }, name: string) => (bridge ? `geo:${v.lat},${v.lon}?q=${v.lat},${v.lon}(${encodeURIComponent(name)})` : `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lon}`);
+export const addToCalendar = bridge?.calendar ? (title: string, place: string, start: string) => bridge.calendar!(title, place, String(+new Date(start))) : null;
 /** Kısa dokunsal geri bildirim. Telefonun "dokunma titreşimi" ayarı kapalıysa titremez. */
 export const buzz = (kind: 'tik' | 'onay' | 'kutla') => bridge?.buzz?.(kind);
 export async function saveFile(name: string, text: string): Promise<'saved' | 'copied' | 'failed'> {

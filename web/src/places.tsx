@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { codeOf, textOf } from './errors';
 import { CATEGORIES, catText } from './lists';
-import { buzz, locate } from './native';
+import { buzz, directions, locate } from './native';
 import { PhotoPicker } from './profile-form';
 import type { Me, Venue, VenueDetail } from './types';
 import { Button, dist, Empty, Failed, Icon, Loading, Page, ReportSheet, Sheet, Star, left, useApp, useLoad, useNow } from './ui';
@@ -80,7 +80,8 @@ export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
         <div className="mekan-ozet">{v.rating && <strong className="plaka">{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</strong>}
           <div><div className="yildizlar" role="img" aria-label={v.rating ? `5 üzerinden ${v.rating}` : 'Henüz puan yok'}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={22} on={(v.rating ?? 0) >= n - 0.25} />)}</div>
             <p>{v.rating_count ? `${v.rating_count} kişi puanladı` : 'Henüz puan yok'}</p><p>{catText(v.category)}{v.neighborhood && `, ${v.neighborhood}`}</p></div></div>
-        <button type="button" className="kaydet" aria-pressed={isSaved} onClick={save}><Icon n="yer" size={20} fill={isSaved} />{isSaved ? 'Listende' : 'Gitmek istiyorum'}</button>
+        <div className="mekan-is"><a className="kaydet" href={directions(v, v.name)} target="_blank" rel="noreferrer"><Icon n="yol" size={20} />Yol tarifi</a>
+        <button type="button" className="kaydet" aria-pressed={isSaved} onClick={save}><Icon n="yer" size={20} fill={isSaved} />{isSaved ? 'Listende' : 'Gitmek istiyorum'}</button></div>
         {v.photos.length > 0 && <div className="serit">{v.photos.map((p) => <figure key={p.id}><img src={api.photoUrl(p.path)} alt={`${v.name} fotoğrafı`} loading="lazy" />{p.user_id !== me.id && <button type="button" className="ikon" aria-label="Fotoğrafı şikayet et" onClick={() => setReport(['venue_photo', String(p.id)])}><Icon n="nokta" size={18} /></button>}</figure>)}</div>}
         <h3 className="baslik">Son check-in’ler</h3>
         {!v.here_now && v.active_count > 0 && <p className="ipucu">Şu an {v.active_count} kişi burada. Kim olduklarını, sen de check-in yapınca görürsün.</p>}

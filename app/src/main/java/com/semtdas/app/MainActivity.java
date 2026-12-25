@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.CalendarContract;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.webkit.JavascriptInterface;
@@ -152,7 +153,20 @@ public final class MainActivity extends ComponentActivity {
             }
         });
 
-        web.loadUrl(HOME);
+        web.loadUrl(HOME + tab(getIntent()));
+    }
+
+    /** Simge kısayolu hangi sekmeyi istiyorsa "#sekme"; yoksa boş. */
+    private static String tab(Intent intent) {
+        String name = intent == null ? null : intent.getStringExtra("sekme");
+        return name != null && name.matches("[a-z]{1,12}") ? "#" + name : "";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String name = tab(intent);
+        if (!name.isEmpty()) js("window.__semtdasTab&&window.__semtdasTab('" + name.substring(1) + "')");
     }
 
     private void js(String code) {
@@ -273,6 +287,18 @@ public final class MainActivity extends ComponentActivity {
                 web.performHapticFeedback(modern);
                 if ("kutla".equals(kind)) web.postDelayed(() -> { if (web != null) web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); }, 160);
             });
+        }
+
+        /** Takvim izni istemez: takvim uygulaması dolu bir taslakla açılır, kaydetmek kişinin elindedir. */
+        @JavascriptInterface
+        public void calendar(String title, String place, String start) {
+            long from = Long.parseLong(start);
+            Intent add = new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.Events.TITLE, title)
+                    .putExtra(CalendarContract.Events.EVENT_LOCATION, place)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, from)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, from + 2 * 3_600_000L);
+            runOnUiThread(() -> open(add));
         }
 
         @JavascriptInterface

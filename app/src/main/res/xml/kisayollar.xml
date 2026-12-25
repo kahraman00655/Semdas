@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="checkin" android:enabled="true" android:icon="@drawable/ic_kisayol_yer" android:shortcutShortLabel="@string/kisayol_checkin">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.semtdas.app" android:targetClass="com.semtdas.app.MainActivity">
+            <extra android:name="sekme" android:value="checkin" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="sohbet" android:enabled="true" android:icon="@drawable/ic_kisayol_sohbet" android:shortcutShortLabel="@string/kisayol_sohbet">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.semtdas.app" android:targetClass="com.semtdas.app.MainActivity">
+            <extra android:name="sekme" android:value="sohbet" />
+        </intent>
+    </shortcut>
+</shortcuts>

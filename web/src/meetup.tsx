@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { textOf } from './errors';
 import { catText } from './lists';
+import { addToCalendar, directions } from './native';
 import { useShare } from './safety';
 import type { Meetup, Message, Venue } from './types';
 import { Button, dist, Failed, Icon, Loading, Sheet, useApp, useLoad } from './ui';
@@ -52,7 +53,7 @@ export function MeetupCard({ g, name, onChange }: { g: Message; name: string; on
       <p className="bulusma-durum">{t.status === 'open' && !g.mine ? `${name} buluşmak istiyor` : t.status === 'declined' && !g.mine ? 'Uygun değil dedin' : STATE[t.status]}</p>
       {t.status === 'open' && !g.mine && !past && <div className="ikili"><Button kind="ikincil" busy={busy} onClick={() => answer('declined')}>Uygun değil</Button><Button busy={busy} onClick={() => answer('accepted')}>Kabul et</Button></div>}
       {t.status === 'accepted' && <Button kind="sari" onClick={() => share(`Semtdaş’tan ${name} ile buluşuyorum.\nYer: ${t.venue}${t.neighborhood ? `, ${t.neighborhood}` : ''}\nZaman: ${whenText(t.starts_at)}\nBenden haber almazsan ara.`)}>Yakınımla paylaş</Button>}
-      {(t.status === 'accepted' || (t.status === 'open' && g.mine)) && !past && <button type="button" className="bag" onClick={() => answer('cancelled')}>İptal et</button>}
+      {(t.status === 'accepted' || (t.status === 'open' && g.mine)) && !past && <p className="baglar">{t.status === 'accepted' && <a className="bag" href={directions(t, t.venue)} target="_blank" rel="noreferrer">Yol tarifi</a>}{t.status === 'accepted' && addToCalendar && <button type="button" className="bag" onClick={() => addToCalendar!(`${name} ile buluşma`, [t.venue, t.neighborhood].filter(Boolean).join(', '), t.starts_at)}>Takvime ekle</button>}<button type="button" className="bag" disabled={busy} onClick={() => answer('cancelled')}>İptal et</button></p>}
     </div>
   );
 }
