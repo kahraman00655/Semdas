@@ -79,7 +79,7 @@ $$ declare me private.presence := private.require_city(); m private.matches; g p
      m := private.my_match(me.user_id, p_match);
      p_question := btrim(p_question, E' \n\t'); p_answer := btrim(p_answer, E' \n\t');
      if p_question is null or char_length(p_question) not between 5 and 140 then perform private.fail('bad_question'); end if;
-     if p_answer is null or char_length(p_answer) not between 1 and 200 then perform private.fail('bad_answer'); end if;
+     if p_answer is null or char_length(p_answer) not between 1 and 200 then perform private.fail('bad_reply'); end if;
      -- Yanıtlanmamış soru yığılmasın: aynı anda en fazla bir açık soru.
      if exists (select 1 from private.messages x where x.match_id = m.id and x.sender = me.user_id and x.kind = 'question' and not x.hidden
                   and (select count(*) from private.message_answers a where a.message_id = x.id) < 2) then perform private.fail('question_open'); end if;
@@ -92,7 +92,7 @@ create function public.answer_question(p_message bigint, p_answer text) returns 
 $$ declare me private.presence := private.require_city(); g private.messages; begin
      g := private.my_message(me.user_id, p_message); p_answer := btrim(p_answer, E' \n\t');
      if g.kind <> 'question' or g.hidden then perform private.fail('not_found'); end if;
-     if p_answer is null or char_length(p_answer) not between 1 and 200 then perform private.fail('bad_answer'); end if;
+     if p_answer is null or char_length(p_answer) not between 1 and 200 then perform private.fail('bad_reply'); end if;
      -- Cevap bir kez yazılır; karşınınkini görünce değiştirilemez.
      insert into private.message_answers values (g.id, me.user_id, p_answer) on conflict do nothing;
      if not found then perform private.fail('not_found'); end if;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { INTERESTS, PROMPTS } from './lists';
+import { useSure } from './safety';
 import type { Person } from './types';
 import { Button, Sheet, useApp, useLoad } from './ui';
 
@@ -19,12 +20,12 @@ export const Topics = ({ p }: { p: Person | null }) => { const t = p ? topics(p)
 /** Beğeniye not ekler. Not ancak eşleşince ilk mesaj olarak ulaşır. */
 export function NoteSheet({ id, name, onClose, onSend }: { id: string; name: string; onClose(): void; onSend(note: string): Promise<void> }) {
   const { call } = useApp(); const [p] = useLoad<Person>(() => call('person', { p_user: id }), [id]);
-  const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
-  return (
+  const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [sure, guard] = useSure();
+  return (<>
     <Sheet title={`${name} için not`} onClose={onClose}>
       <Topics p={p} />
       <label className="alan">Notun<textarea rows={3} maxLength={140} value={text} onChange={(e) => setText(e.target.value)} /><small>{text.trim().length}/140. O da seni beğenirse ilk mesajın olarak gider, beğenmezse kimse görmez.</small></label>
-      <Button kind="kirmizi" disabled={!text.trim()} busy={busy} onClick={async () => { setBusy(true); await onSend(text.trim()); setBusy(false); }}>Notla beğen</Button>
-    </Sheet>
+      <Button kind="kirmizi" disabled={!text.trim()} busy={busy} onClick={() => guard(text, async () => { setBusy(true); await onSend(text.trim()); setBusy(false); })}>Notla beğen</Button>
+    </Sheet>{sure}</>
   );
 }

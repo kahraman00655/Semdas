@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { share } from './native';
-import { Button, Page, useApp } from './ui';
+import { Button, Page, Sheet, useApp } from './ui';
 
 // Kelime sınırı Türkçe harflerle doğru çalışsın diye \b yerine harf olmayan karakter aranır.
 const word = (list: string) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
@@ -12,6 +12,15 @@ const MONEY = word(['iban\\p{L}*', 'para (?:gönder|yolla|at|lazım|ver)\\p{L}*'
 const lower = (t: string) => t.toLocaleLowerCase('tr');
 export const isRude = (t: string) => RUDE.test(lower(t));
 export const asksMoney = (t: string) => MONEY.test(lower(t)) || /TR\s?\d{2}(?:\s?\d{4}){3}/i.test(t);
+
+/** Kırıcı olabilecek sözde bir kez sorar; göndermek yine kişinin kararı. Karar kimseye bildirilmez. */
+export function useSure(onEdit?: () => void) {
+  const [go, setGo] = useState<null | (() => void)>(null);
+  const guard = (text: string, then: () => void) => (isRude(text) ? setGo(() => then) : then());
+  const sheet = go && <Sheet title="Emin misin?" onClose={() => setGo(null)}><p className="metin">Bu mesaj karşı tarafı kırabilir ya da rahatsız edebilir. Şikayet edilen mesajlar hesabının kapanmasına yol açabilir.</p>
+    <Button onClick={() => { setGo(null); onEdit?.(); }}>Mesajı değiştir</Button><Button kind="duz" onClick={() => { setGo(null); go(); }}>Yine de gönder</Button></Sheet>;
+  return [sheet, guard] as const;
+}
 
 const TIPS: [string, string][] = [
   ['İlk buluşma kalabalık bir yerde olsun', 'Kafe, park, sinema gibi. Evine ya da arabasına çağıran biriyle ilk günden gitme.'],
