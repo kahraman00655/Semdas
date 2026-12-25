@@ -11,6 +11,7 @@ export const Chips = ({ list, common = [] }: { list: string[]; common?: string[]
 export function DetailsView({ d, name, onVenue }: { d: Details; name?: string; onVenue?(id: string): void }) {
   const n = d.common.length;
   return (<>
+    {d.status && <p className="plan"><span>Bugün</span>{d.status}</p>}
     {(d.intent || d.gender) && <p className="niyet">{d.gender && <b className="acik">{GENDERS[d.gender]}</b>}{d.intent && <><span>Aradığı</span><b>{INTENTS[d.intent]}</b></>}</p>}
     {d.prompts.map((p) => <figure className="soru" key={p.q}><figcaption>{PROMPTS[p.q]}</figcaption><blockquote>{p.a}</blockquote></figure>)}
     {d.interests.length > 0 && <section><h3 className="baslik">İlgi alanları</h3><Chips list={d.interests} common={d.common} />{n > 0 && <p className="ipucu">{name} ile {n} ortak ilginiz var.</p>}</section>}
@@ -21,7 +22,7 @@ export function DetailsView({ d, name, onVenue }: { d: Details; name?: string; o
 
 /** Profilin ne kadarı dolu: her madde tek dokunuşla tamamlanabilir. */
 export function missing(p: NonNullable<Me['profile']>) {
-  return ([['2. fotoğraf', p.photos.length > 1], ['iş', !!p.job], ['ne aradığın', !!p.intent], ['3 ilgi alanı', p.interests.length > 2], ['bir soru-cevap', p.prompts.length > 0], ['favori mekân', p.venues.length > 0]] as [string, boolean][]);
+  return ([['3 fotoğraf', p.photos.length > 2], ['iş', !!p.job], ['ne aradığın', !!p.intent], ['3 ilgi alanı', p.interests.length > 2], ['bir soru-cevap', p.prompts.length > 0], ['favori mekân', p.venues.length > 0]] as [string, boolean][]);
 }
 
 export function DetailsForm({ onSaved }: { onSaved(m: Me): void }) {

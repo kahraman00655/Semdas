@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import { buzz } from './native';
+import { NoteSheet } from './note';
 import { FiltersPage, filterText, isOpen } from './filters';
 import { INTERESTS } from './lists';
 import type { Card } from './types';
@@ -25,16 +27,16 @@ export function PersonCard({ c, onMenu, onOpen, style, className = '', ...drag }
         {onMenu && <button type="button" className="ikon kart-menu" aria-label={`${c.name}: şikayet et ya da engelle`} onClick={onMenu}><Icon n="nokta" /></button>}
         {c.proximity && <span className={'yakin' + (c.close ? ' cok' : '')}>{c.proximity}</span>}
       </div>
-      <button type="button" className="kart-yazi" onClick={onOpen} aria-label={`${c.name}, ${c.age} yaşında, profilini gör`}><span className="plaka">{c.name}<span className="kapi-no">{c.age}</span></span>{c.job && <span className="is">{c.job}</span>}<span className="kart-bio">{c.bio}</span>
+      <button type="button" className="kart-yazi" onClick={onOpen} aria-label={`${c.name}, ${c.age} yaşında, profilini gör`}><span className="plaka">{c.name}<span className="kapi-no">{c.age}</span></span>{c.job && <span className="is">{c.job}</span>}{c.status && <span className="kart-plan">{c.status}</span>}<span className="kart-bio">{c.bio}</span>
         {c.interests.length > 0 && <span className="cipler tek">{[...c.common, ...c.interests.filter((x) => !c.common.includes(x))].map((k) => <span key={k} className={c.common.includes(k) ? 'ortak' : ''}>{INTERESTS[k] ?? k}</span>)}</span>}</button>
     </article>
   );
 }
 
 export function Discover() {
-  const { call, toast, openChat, openPerson, me, go, api, tick } = useApp();
-  const [cards, reload, setCards, failed] = useLoad<Card[]>(() => call('discover'), [me.checkin?.id, tick]);
-  const [passed, setPassed] = useState<Card | null>(null); const [prefs, setPrefs] = useState(false); const f = me.filters!; const moved = useRef(false);
+  const { call, toast, openChat, openPerson, me, setMe, go, api, tick } = useApp();
+  const [cards, reload, setCards, failed] = useLoad<Card[]>(() => call('discover'), [me.checkin?.id, tick, me.visibility]);
+  const [passed, setPassed] = useState<Card | null>(null); const [prefs, setPrefs] = useState(false); const [noting, setNoting] = useState(false); const f = me.filters!; const moved = useRef(false);
   const [dx, setDx] = useState(0); const [leaving, setLeaving] = useState(0); const [menu, setMenu] = useState(false);
   const [match, setMatch] = useState<{ card: Card; id: string } | null>(null);
   const start = useRef<{ x: number; y: number; on: boolean } | null>(null); const busy = useRef(false);
@@ -45,18 +47,19 @@ export function Discover() {
   const bar = <div className="kesfet-ust"><button type="button" className="suzgec" onClick={() => setPrefs(true)} aria-label={`Keşfet tercihleri: ${filterText(f)}`}><Icon n="ayar" size={20} /><span>{filterText(f)}</span></button>
     {passed && <button type="button" className="suzgec" onClick={() => undo()} aria-label={`${passed.name} için geçmeyi geri al`}><Icon n="geri-al" size={20} /><span>Geri al</span></button>}</div>;
   const page = prefs && <FiltersPage onBack={() => setPrefs(false)} />;
+  if (me.visibility === 'paused') return <Empty title="Moladasın" text="Keşfette görünmüyorsun ve kimseyi görmüyorsun. Sohbetlerin yerinde duruyor."><Button onClick={async () => { try { await call('set_visibility', { p_mode: 'open' }); setMe({ ...me, visibility: 'open' }); } catch (e: any) { toast(e.message); } }}>Moladan dön</Button></Empty>;
   if (failed) return <Failed text={failed} onRetry={reload} />;
   if (!cards) return <><Loading />{page}</>;
   const top = cards[0], next = cards[1];
 
-  const decide = async (like: boolean) => {
+  const decide = async (like: boolean, note?: string) => {
     if (busy.current || !top) return;
-    busy.current = true; setLeaving(like ? 1 : -1);
+    busy.current = true; setLeaving(like ? 1 : -1); buzz('tik');
     try {
-      const [r] = await Promise.all([call<{ matched: boolean; match_id: string }>('swipe', { p_to: top.id, p_like: like }), new Promise((ok) => setTimeout(ok, 220))]);
+      const [r] = await Promise.all([call<{ matched: boolean; match_id: string }>('swipe', { p_to: top.id, p_like: like, p_note: note ?? null }), new Promise((ok) => setTimeout(ok, 220))]);
       const rest = cards.slice(1);
       setCards(rest); setPassed(like ? null : top); if (!rest.length) reload();
-      if (r.matched) setMatch({ card: top, id: r.match_id });
+      if (r.matched) { setMatch({ card: top, id: r.match_id }); buzz('kutla'); } else if (note) toast('Notun kaydedildi. O da beğenirse ulaşır.');
     } catch (e: any) { toast(e.message); if (e.code === 'not_found') setCards(cards.slice(1)); }
     setDx(0); setLeaving(0); busy.current = false;
   };
@@ -73,6 +76,8 @@ export function Discover() {
   return (
     <div className="kesfet">
       {bar}
+      <p className="gizli-yazi" role="status">{top && `Sıradaki: ${top.name}, ${top.age}`}</p>
+      {next?.photos[0] && <link rel="preload" as="image" href={api.photoUrl(next.photos[0])} />}{cards[2]?.photos[0] && <link rel="preload" as="image" href={api.photoUrl(cards[2].photos[0])} />}
       {!top ? (
         <Empty title="Şimdilik bu kadar" text={!isOpen(f) ? 'Tercihlerine uyan herkesi gördün. Tercihlerini genişletirsen daha çok kişi çıkar.' : me.checkin ? 'Şehrinde yeni biri göründüğünde burada çıkacak.' : 'Bir yere check-in yap; aynı yerdeki kişiler en önde çıkar.'}>
           {!isOpen(f) && <Button onClick={() => setPrefs(true)}>Tercihleri değiştir</Button>}
@@ -85,11 +90,13 @@ export function Discover() {
             className={start.current?.on ? '' : 'yumusak'} style={{ transform: `translateX(${x}px) rotate(${x / 26}deg)` }} />
           {Math.abs(x) > 30 && <span className={'karar ' + (x > 0 ? 'evet' : 'hayir')} style={{ opacity: Math.min(1, Math.abs(x) / 110) }}><Icon n={x > 0 ? 'kalp' : 'carpi'} size={46} fill={x > 0} /></span>}
         </div>
-        <div className="kararlar"><Button kind="ikincil" onClick={() => decide(false)}><Icon n="carpi" />Geç</Button><Button kind="kirmizi" onClick={() => decide(true)}><Icon n="kalp" fill />Beğen</Button></div>
+        <div className="kararlar"><Button kind="ikincil" onClick={() => decide(false)}><Icon n="carpi" />Geç</Button><button type="button" className="not-dugme" aria-label={`${top.name} için not ekleyip beğen`} onClick={() => setNoting(true)}><Icon n="not" /></button><Button kind="kirmizi" onClick={() => decide(true)}><Icon n="kalp" fill />Beğen</Button></div>
       </>)}
       {page}
+      {noting && top && <NoteSheet id={top.id} name={top.name} onClose={() => setNoting(false)} onSend={async (t) => { setNoting(false); await decide(true, t); }} />}
       {menu && top && <PersonMenu id={top.id} name={top.name} onClose={() => setMenu(false)} onGone={() => setCards(cards.filter((c) => c.id !== top.id))} />}
       {match && <Sheet title="Eşleştiniz" onClose={() => setMatch(null)}>
+        <div className="kutlama" aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--i': i } as any} />)}</div>
         <div className="esles"><img src={api.photoUrl(me.profile!.photos[0])} alt="Sen" /><img src={api.photoUrl(match.card.photos[0])} alt={match.card.name} /></div>
         <p className="metin">{match.card.name} ile birbirinizi beğendiniz. Artık yazabilirsin.</p>
         <Button onClick={() => { setMatch(null); openChat(match.id); }}>Mesaj yaz</Button><Button kind="duz" onClick={() => setMatch(null)}>Keşfetmeye devam et</Button></Sheet>}

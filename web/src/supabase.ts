@@ -2,6 +2,7 @@
 import { AppError } from './errors';
 import type { Backend } from './types';
 
+const thumb = (path: string) => path.replace(/\.jpg$/, '_k.jpg');
 type Session = { access_token: string; refresh_token: string; expires_at: number };
 const KEY = 'semtdas.session';
 
@@ -87,14 +88,16 @@ export class Supabase implements Backend {
     this.store(null); this.onSignedOut();
   }
   rpc(fn: string, args: Record<string, unknown> = {}) { return this.authed(`/rest/v1/rpc/${fn}`, { body: args }); }
-  async upload(userId: string, file: Blob) {
+  async upload(userId: string, file: Blob, small?: Blob) {
     const path = `${userId}/${crypto.randomUUID()}.jpg`;
     await this.authed(`/storage/v1/object/photos/${path}`, { body: file, type: 'image/jpeg' });
+    // Listelerde kullanılan küçük sürüm. Yüklenemezse sorun değil, büyüğü gösterilir.
+    if (small) await this.authed(`/storage/v1/object/photos/${thumb(path)}`, { body: small, type: 'image/jpeg' }).catch(() => {});
     return path;
   }
   async removeFiles(paths: string[]) {
     const real = paths.filter((p) => !p.startsWith('demo/'));
-    if (real.length) await this.authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: real } });
+    if (real.length) await this.authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: real.flatMap((p) => [p, thumb(p)]) } });
   }
-  photoUrl(path: string) { return path.startsWith('demo/') ? path : `${this.url}/storage/v1/object/public/photos/${path}`; }
+  photoUrl(path: string, small = false) { return !path || path.startsWith('demo/') ? path : `${this.url}/storage/v1/object/public/photos/${small ? thumb(path) : path}`; }
 }
