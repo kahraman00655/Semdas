@@ -109,7 +109,7 @@ export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
 
 function CheckInForm({ v, onClose, onDone }: { v: VenueDetail; onClose(): void; onDone(): void }) {
   const { call, api, me, setMe, refreshPlace } = useApp();
-  const [rating, setRating] = useState(0); const [comment, setComment] = useState(''); const [photos, setPhotos] = useState<string[]>([]);
+  const [rating, setRating] = useState(0); const [comment, setComment] = useState(''); const [photos, setPhotos] = useState<string[]>([]); const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const send = async () => {
     setBusy(true); setErr('');
@@ -119,13 +119,13 @@ function CheckInForm({ v, onClose, onDone }: { v: VenueDetail; onClose(): void; 
     } catch (e) { setErr(textOf(e)); setBusy(false); if (codeOf(e) === 'not_at_venue') refreshPlace(true); }
   };
   return (
-    <Sheet title={v.name} onClose={() => { if (photos.length) api.removeFiles(photos).catch(() => {}); onClose(); }}>
+    <Sheet title={v.name} onClose={() => { if (busy) return; if (photos.length) api.removeFiles(photos).catch(() => {}); onClose(); }}>
       <div className="yildiz-sec" role="radiogroup" aria-label="Puan">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} role="radio" aria-checked={rating === n} aria-label={`${n} yıldız`} onClick={() => setRating(rating === n ? 0 : n)}><Star on={n <= rating} size={38} /></button>)}</div>
       <label className="alan">Yorum (isteğe bağlı)<textarea rows={3} maxLength={280} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
-      <div className="alan"><span>Fotoğraf <em>en fazla 3</em></span><PhotoPicker api={api} userId={me.id} value={photos} onChange={setPhotos} max={3} /></div>
+      <div className="alan"><span>Fotoğraf <em>en fazla 3</em></span><PhotoPicker api={api} userId={me.id} value={photos} onChange={setPhotos} max={3} onBusy={setLoading} /></div>
       <p className="ipucu">Puanın, yorumun ve fotoğrafların mekân sayfasında adınla görünür. Check-in 3 saat sonra biter.</p>
       {err && <p className="hata" role="alert">{err}</p>}
-      <Button kind="sari" busy={busy} onClick={send}>Check-in yap</Button>
+      <Button kind="sari" busy={busy} disabled={loading} onClick={send}>{loading ? 'Fotoğraf yükleniyor' : 'Check-in yap'}</Button>
     </Sheet>
   );
 }
