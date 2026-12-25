@@ -4,6 +4,7 @@ import { DetailsForm, missing } from './details';
 import { FiltersPage, filterText } from './filters';
 import { ProfileForm } from './profile-form';
 import { SafetyPage } from './safety';
+import { VERIFY, Verified, VerifyPage, VerifyQueue } from './verify';
 import { HistoryPage, LookPage, modeText, StatusSheet, useExport, VisibilityPage } from './settings';
 import type { Report } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, Page, reasonText, useApp, useLoad } from './ui';
@@ -18,13 +19,13 @@ export function MeScreen() {
   const remove = async () => {
     try {
       // Önce dosyalar, sonra hesap: hesap silinince dosya silme yetkisi kalmaz.
-      await api.removeFiles(await call<string[]>('my_photo_paths'));
+      await api.removeFiles(await call<string[]>('my_photo_paths')); await api.removeSelfies(await call<string[]>('cancel_verification'));
       await call('delete_account'); await api.signOut();
     } catch (e) { toast(textOf(e)); }
   };
   return (
     <div className="kaydir ic">
-      <div className="ben"><img src={api.photoUrl(p.photos[0], true)} alt="Profil fotoğrafın" /><div><h2 className="plaka">{p.name}<span className="kapi-no">{p.age}</span></h2><p>{p.bio}</p></div></div>
+      <div className="ben"><img src={api.photoUrl(p.photos[0], true)} alt="Profil fotoğrafın" /><div><h2 className="plaka">{p.name}<span className="kapi-no">{p.age}</span><Verified on={me.verify?.status === 'approved'} /></h2><p>{p.bio}</p></div></div>
       <button type="button" className="plan-satir" onClick={() => setView('plan')}><Icon n="takvim" /><span className="orta">{p.status ? <><b>{p.status}</b><small>Planın 24 saat görünür. Değiştirmek için dokun.</small></> : <><b>Bugün ne yapıyorsun?</b><small>Planını paylaş, eşlik eden çıksın.</small></>}</span></button>
       {gaps.length > 0 && <button type="button" className="doluluk" onClick={() => setView(gaps[0]![0] === '3 fotoğraf' ? 'duzenle' : 'ayrinti')}><b>Profilinin {steps.length - gaps.length}/{steps.length} bölümü dolu</b><span className="doluluk-cubuk">{steps.map(([k, ok]) => <i key={k} className={ok ? 'on' : ''} />)}</span><small>Sırada: {gaps[0]![0]} ekle</small></button>}
       <div className="ikili"><Button kind="ikincil" onClick={() => setView('duzenle')}>Fotoğraf ve yazı</Button><Button kind="ikincil" onClick={() => setView('ayrinti')}>Ayrıntılar</Button></div>
@@ -32,17 +33,19 @@ export function MeScreen() {
       <ul className="liste ayarlar">
         <Row to="gecmis"><b>Check-in geçmişim ve rozetlerim</b></Row>
         <li><button type="button" onClick={() => setView('gorunurluk')}><span className="orta"><b>Görünürlük</b><small>{modeText(me.visibility)}</small></span><Icon n="ileri" size={18} /></button></li>
+        {me.verify?.open && <li><button type="button" onClick={() => setView('onay')}><span className="orta"><b>Fotoğraf onayı</b><small>{me.verify.status ? VERIFY[me.verify.status] : 'Gerçekten sen olduğunu göster'}</small></span><Icon n="ileri" size={18} /></button></li>}
         <Row to="gorunum"><b>Görünüm ve tema</b></Row>
         <li><label><span className="orta"><b>Check-in’lerimi gizle</b><small>Açıkken kimse seni “aynı mekânda” ya da mekân sayfalarında görmez.</small></span>
           <input type="checkbox" role="switch" checked={!!me.hide_checkins} onChange={async (e) => { const on = e.target.checked; setMe({ ...me, hide_checkins: on }); try { await call('set_hide_checkins', { p_hide: on }); } catch (x) { setMe({ ...me, hide_checkins: !on }); toast(textOf(x)); } }} /></label></li>
         {me.filters && <li><button type="button" onClick={() => setView('tercih')}><span className="orta"><b>Keşfet tercihleri</b><small>{filterText(me.filters)}</small></span><Icon n="ileri" size={18} /></button></li>}
-        {me.moderator && <Row to="moderasyon"><b>Şikayetleri incele</b></Row>}
+        {me.moderator && <><Row to="moderasyon"><b>Şikayetleri incele</b></Row><Row to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
         <Row to="guven"><b>Güvenli buluşma</b></Row><Row to="engel"><b>Engellediklerim</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
         <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Hakkında tuttuğumuz her şey, tek dosyada</small></span></button></li>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
       </ul>
       {view === 'duzenle' && <Page title="Profili düzenle" onBack={() => setView('')}><div className="ic"><ProfileForm api={api} me={me} onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
+      {view === 'onay' && <VerifyPage onBack={() => setView('')} />}{view === 'onaylar' && <VerifyQueue onBack={() => setView('')} />}
       {view === 'plan' && <StatusSheet onClose={() => setView('')} />}{view === 'gecmis' && <HistoryPage onBack={() => setView('')} />}{view === 'gorunurluk' && <VisibilityPage onBack={() => setView('')} />}{view === 'gorunum' && <LookPage onBack={() => setView('')} />}{view === 'guven' && <SafetyPage onBack={() => setView('')} />}
       {view === 'tercih' && <FiltersPage onBack={() => setView('')} />}
       {view === 'ayrinti' && <Page title="Profil ayrıntıları" onBack={() => setView('')}><div className="ic"><DetailsForm onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}

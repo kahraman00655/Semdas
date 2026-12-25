@@ -95,6 +95,9 @@ export class Supabase implements Backend {
     if (small) await this.authed(`/storage/v1/object/photos/${thumb(path)}`, { body: small, type: 'image/jpeg' }).catch(() => {});
     return path;
   }
+  async uploadSelfie(userId: string, file: Blob) { const path = `${userId}/${crypto.randomUUID()}.jpg`; await this.authed(`/storage/v1/object/dogrulama/${path}`, { body: file, type: 'image/jpeg' }); return path; }
+  async selfieUrl(path: string) { await this.refresh(); const r = await fetch(`${this.url}/storage/v1/object/authenticated/dogrulama/${path}`, { headers: { apikey: this.key, authorization: `Bearer ${this.s!.access_token}` } }); if (!r.ok) throw new AppError('network'); return URL.createObjectURL(await r.blob()); }
+  async removeSelfies(paths: string[]) { if (paths.length) await this.authed('/storage/v1/object/dogrulama', { method: 'DELETE', body: { prefixes: paths } }); }
   async removeFiles(paths: string[]) {
     const real = paths.filter((p) => !p.startsWith('demo/'));
     if (real.length) await this.authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: real.flatMap((p) => [p, thumb(p)]) } });

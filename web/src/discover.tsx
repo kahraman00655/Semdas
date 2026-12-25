@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { buzz } from './native';
 import { NoteSheet } from './note';
+import { Verified } from './verify';
 import { FiltersPage, filterText, isOpen } from './filters';
 import { INTERESTS } from './lists';
 import type { Card } from './types';
@@ -27,7 +28,7 @@ export function PersonCard({ c, onMenu, onOpen, style, className = '', ...drag }
         {onMenu && <button type="button" className="ikon kart-menu" aria-label={`${c.name}: şikayet et ya da engelle`} onClick={onMenu}><Icon n="nokta" /></button>}
         {c.proximity && <span className={'yakin' + (c.close ? ' cok' : '')}>{c.proximity}</span>}
       </div>
-      <button type="button" className="kart-yazi" onClick={onOpen} aria-label={`${c.name}, ${c.age} yaşında, profilini gör`}><span className="plaka">{c.name}<span className="kapi-no">{c.age}</span></span>{c.job && <span className="is">{c.job}</span>}{c.status && <span className="kart-plan">{c.status}</span>}<span className="kart-bio">{c.bio}</span>
+      <button type="button" className="kart-yazi" onClick={onOpen} aria-label={`${c.name}, ${c.age} yaşında, profilini gör`}><span className="plaka">{c.name}<span className="kapi-no">{c.age}</span><Verified on={c.verified} /></span>{c.job && <span className="is">{c.job}</span>}{c.status && <span className="kart-plan">{c.status}</span>}<span className="kart-bio">{c.bio}</span>
         {c.interests.length > 0 && <span className="cipler tek">{[...c.common, ...c.interests.filter((x) => !c.common.includes(x))].map((k) => <span key={k} className={c.common.includes(k) ? 'ortak' : ''}>{INTERESTS[k] ?? k}</span>)}</span>}</button>
     </article>
   );

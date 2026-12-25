@@ -5,6 +5,7 @@ import { textOf } from './errors';
 import { buzz } from './native';
 import { NoteSheet } from './note';
 import type { Person } from './types';
+import { Verified } from './verify';
 import { Button, Confirm, Failed, Icon, Loading, Page, useApp, useLoad } from './ui';
 
 /** Tam profil. Sohbetten, şehir sohbetinden, mekân sayfasından ve keşfetten açılır. */
@@ -37,7 +38,7 @@ export function PersonPage({ id, onBack }: { id: string; onBack(): void }) {
           {p.photos.length > 1 && <div className="cizgiler">{p.photos.map((x, i) => <button type="button" key={x} aria-label={`Fotoğraf ${i + 1}`} aria-current={i === at} onClick={() => show(i)}><b className={i === at ? 'on' : ''} /></button>)}</div>}
           {p.proximity && <span className={'yakin' + (p.close ? ' cok' : '')}>{p.proximity}</span>}
         </div>
-        <div className="kisi-yazi"><h2 className="plaka">{p.name}<span className="kapi-no" aria-label={`${p.age} yaşında`}>{p.age}</span></h2>{p.job && <p className="is">{p.job}</p>}<p className="hakkinda">{p.bio}</p><DetailsView d={p} name={p.name} onVenue={p.proximity || p.me ? openVenue : undefined} /></div>
+        <div className="kisi-yazi"><h2 className="plaka">{p.name}<span className="kapi-no" aria-label={`${p.age} yaşında`}>{p.age}</span><Verified on={p.verified} /></h2>{p.job && <p className="is">{p.job}</p>}<p className="hakkinda">{p.bio}</p><DetailsView d={p} name={p.name} onVenue={p.proximity || p.me ? openVenue : undefined} /></div>
       </>}
       {menu === 'not' && p && <NoteSheet id={p.id} name={p.name} onClose={() => setMenu('')} onSend={like} />}
       {menu === 'menu' && p && <PersonMenu id={p.id} name={p.name} onClose={() => setMenu('')} onGone={() => { changed(); onBack(); }} extra={p.match_id ? <Button kind="ikincil" onClick={() => setMenu('bitir')}>Eşleşmeyi kaldır</Button> : undefined} />}
