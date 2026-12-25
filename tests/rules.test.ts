@@ -524,3 +524,115 @@ test('keşfet tercihleri: iki taraflı çalışır, tercih sızmaz, açık rıza
   for (const [a, e] of [[[null, [], 17, 30], 'bad_ages'], [[null, [], 40, 30], 'bad_ages'], [[null, [], 18, 100], 'bad_ages'], [['uzaylı', []], 'bad_details'], [['kadin', ['uzaylı']], 'bad_details'], [['kadin', ['kadin', 'kadin']], 'bad_details']] as any)
     expect([a, await code(set(ayse, a[0], a[1], a[2], a[3]))]).toEqual([a, e]);
 });
+
+const pair = async (x: string, y: string) => { const a = await user(x, CAFE), b = await user(y, CAFE); await swipe(a, b, true); return [a, b, (await swipe(b, a, true)).match_id] as const; };
+const say = (u: string, m: string, t: string) => rpc(u, 'send_message', '$1,$2', [m, t]);
+const read = (u: string, m: string, rev = 0, before: number | null = null) => rpc(u, 'messages', '$1,$2,$3', [m, rev, before]);
+
+test('beğeniye not: eşleşene kadar kimse görmez, eşleşince ilk mesaj olur; sıra doğru kişide', async () => {
+  const a = await user('NotA', CAFE), b = await user('NotB', CAFE);
+  const like = (u: string, to: string, note: string | null, yes = true) => rpc(u, 'swipe', '$1,$2,$3', [to, yes, note]);
+  expect(await code(like(a, b, 'x'.repeat(141)))).toBe('bad_note');
+  await like(a, b, '  Kedinin   adı ne? ');
+  expect(JSON.stringify([await rpc(b, 'discover'), await rpc(b, 'person', '$1', [a]), await rpc(b, 'matches')])).not.toContain('Kedinin');
+  const m = (await like(b, a, 'Selam!')).match_id;
+  expect((await read(b, m)).map((g: any) => [g.mine, g.body])).toEqual([[false, 'Kedinin adı ne?'], [true, 'Selam!']]);
+  expect((await sql(`select count(*)::int c from private.swipes where note is not null`))[0].c).toBe(0);
+  expect((await rpc(a, 'matches'))[0].my_turn).toBe(true); expect((await rpc(b, 'matches'))[0].my_turn).toBe(false);
+  const c = await user('NotC', CAFE), d = await user('NotD', CAFE); await like(c, d, 'gizli not', false);
+  expect((await sql(`select note from private.swipes where from_id = $1`, [c]))[0].note).toBe(null);   // geçerken not saklanmaz
+});
+
+test('tepki ve geri alma karşı tarafa değişiklik olarak ulaşır; geri alınan mesaj yine de şikayet edilebilir', async () => {
+  const [a, b, m] = await pair('TepkiA', 'TepkiB'); const c = await user('TepkiC', CAFE);
+  const g = await say(a, m, 'kırıcı söz'), seen = Math.max(...(await read(b, m)).map((x: any) => x.rev));
+  expect(await read(b, m, seen)).toEqual([]);
+  const react = (u: string, id: number, e: string | null) => rpc(u, 'react', '$1,$2', [id, e]);
+  await react(b, g.id, '😂'); await react(b, g.id, '❤️');
+  expect((await read(a, m, g.rev))[0]).toMatchObject({ id: g.id, their_reaction: '❤️', my_reaction: null });
+  expect([await code(react(b, g.id, '💩')), await code(react(c, g.id, '👍'))]).toEqual(['bad_details', 'no_match']);
+  await react(b, g.id, null); expect((await read(a, m))[0].their_reaction).toBe(null);
+  const undo = (u: string, id: number) => rpc(u, 'unsend_message', '$1', [id]);
+  expect(await code(undo(b, g.id))).toBe('not_found');                                  // başkasınınkini geri alamaz
+  await undo(a, g.id);
+  expect((await read(b, m, seen)).find((x: any) => x.id === g.id)).toMatchObject({ body: 'Mesaj geri alındı', gone: true });
+  expect(JSON.stringify([await read(b, m), await rpc(b, 'matches')])).not.toContain('kırıcı');
+  expect(await code(react(b, g.id, '👍'))).toBe('not_found');
+  await rpc(b, 'report', '$1,$2,$3', ['message', String(g.id), 'taciz']);
+  expect((await sql(`select evidence from private.reports where target_id = $1 and kind = 'message'`, [String(g.id)]))[0].evidence.body).toBe('kırıcı söz');
+  const old = await say(a, m, 'eski'); await sql(`update private.messages set created_at = now() - interval '11 minutes' where id = $1`, [old.id]);
+  expect(await code(undo(a, old.id))).toBe('too_late');
+});
+
+test('eski mesajlar 50’şer yüklenir ve okunmamış sayısını bozmaz', async () => {
+  const [a, b, m] = await pair('EskiA', 'EskiB');
+  await sql(`insert into private.messages (match_id, sender, body) select $1, $2, 'm' || i from generate_series(1, 120) i`, [m, a]);
+  const last = await read(b, m); expect([last.length, last[0].body, last.at(-1).body]).toEqual([50, 'm71', 'm120']);
+  const mid = await read(b, m, 0, last[0].id); expect([mid.length, mid[0].body]).toEqual([50, 'm21']);
+  expect((await read(b, m, 0, mid[0].id)).length).toBe(20);
+  expect((await rpc(b, 'matches'))[0].unread).toBe(0);
+});
+
+test('buluşma önerisi: yalnızca karşı taraf yanıtlar, iki taraf iptal eder, zaman ve sayı sınırı', async () => {
+  const [a, b, m] = await pair('BuluşA', 'BuluşB'); const h = (n: number) => new Date(Date.now() + n * 36e5).toISOString();
+  const ask = (u: string, at: string, v = cafe) => rpc(u, 'propose_meetup', '$1,$2,$3', [m, v, at]), ans = (u: string, id: number, x: string) => rpc(u, 'answer_meetup', '$1,$2', [id, x]);
+  const g = await ask(a, h(5));
+  expect(g).toMatchObject({ kind: 'meetup', body: 'Buluşma önerisi: İnci Kahvesi', meetup: { venue: 'İnci Kahvesi', status: 'open', neighborhood: 'Batı Mahallesi' } });
+  expect(await code(ans(a, g.id, 'accepted'))).toBe('not_found');
+  expect((await ans(b, g.id, 'accepted')).meetup.status).toBe('accepted');
+  expect(await code(ans(b, g.id, 'declined'))).toBe('not_found');
+  expect((await ans(a, g.id, 'cancelled')).meetup.status).toBe('cancelled');
+  expect([await code(ask(a, h(-2))), await code(ask(a, h(24 * 31)))]).toEqual(['bad_time', 'bad_time']);
+  const otherVenue = (await sql(`select id from private.venues where name = 'Liman Lokantası'`))[0].id; expect(await code(ask(a, h(5), otherVenue))).toBe('not_found');
+  for (let i = 0; i < 3; i++) await ask(a, h(6 + i)); expect(await code(ask(a, h(20)))).toBe('too_many_meetups');
+  expect(await code(rpc(a, 'unsend_message', '$1', [g.id]))).toBe('not_found');
+});
+
+test('görünürlük: mola veren görünmez ve göremez, gizli gezinen yalnızca beğendiğine görünür', async () => {
+  const a = await user('GizA', CAFE), b = await user('GizB', CAFE), c = await user('GizC', CAFE);
+  const sees = async (u: string) => (await rpc(u, 'discover')).map((x: any) => x.name).filter((x: string) => x.startsWith('Giz')).sort(), vis = (u: string, m: string) => rpc(u, 'set_visibility', '$1', [m]);
+  await vis(a, 'liked_only'); await swipe(a, b, true);
+  expect([await sees(b), await sees(c), await sees(a)]).toEqual([['GizA', 'GizC'], ['GizB'], ['GizC']]);
+  expect(JSON.stringify(await rpc(c, 'person', '$1', [a]))).not.toContain('visibility');
+  await vis(a, 'paused'); expect([await sees(b), await sees(a)]).toEqual([['GizC'], []]);
+  expect(await code(vis(a, 'yok'))).toBe('bad_details');
+  await swipe(b, a, true).catch(() => {}); await vis(a, 'open'); expect(await sees(c)).toContain('GizA');
+});
+
+test('günün planı 24 saat görünür, iletişim bilgisi içeremez, moderatör kaldırabilir', async () => {
+  const a = await user('PlanA', CAFE), b = await user('PlanB', CAFE); const set = (t: string | null) => rpc(a, 'set_status', '$1', [t]);
+  expect((await set('  Akşam   sinemaya gidiyorum ')).profile.status).toBe('Akşam sinemaya gidiyorum');
+  expect((await rpc(b, 'discover')).find((x: any) => x.id === a).status).toBe('Akşam sinemaya gidiyorum');
+  expect((await rpc(b, 'person', '$1', [a])).status).toBe('Akşam sinemaya gidiyorum');
+  expect([await code(set('ara 0532 123 45 67')), await code(set('bak site.com')), await code(set('x')), await code(set('x'.repeat(81)))]).toEqual(['no_contact_status', 'no_contact_status', 'bad_status', 'bad_status']);
+  await sql(`update private.profiles set status_until = now() - interval '1 second' where id = $1`, [a]);
+  expect((await rpc(b, 'person', '$1', [a])).status).toBe(null);
+  await set('kahve?'); expect((await set(null)).profile.status).toBe(null);
+});
+
+test('mekân süzgeci, kaydetme, geçmiş, silme, sayaçlar ve veri dökümü', async () => {
+  await sql(`delete from private.checkins c using private.cities t where t.id = c.city_id and not t.is_demo`);
+  const a = await user('KayıtA', CAFE), b = await user('KayıtB', PARK); const find = async (q = '', c: string | null = null, s = 'near') => (await rpc(a, 'find_venues', '$1,$2,$3', [q, c, s])).map((v: any) => v.name);
+  await sql(`delete from private.venues where created_by is null and osm_key is null and city_id = (select id from private.cities where name = 'Testşehir')`);
+  expect(await find()).toEqual(['İnci Kahvesi', 'Arka Oda', 'Şehir Parkı']);
+  expect([await find('', 'park'), await find('KAHVE'), await find('', null, 'busy'), await find('', null, 'rating'), await find('%')]).toEqual([['Şehir Parkı'], ['İnci Kahvesi'], [], [], []]);
+  await venueIn(b, park, PARK, 5); await venueIn(a, cafe, CAFE, 5, 'Güzel.', `{${a}/gecmisfoto1.jpg}`); await user('KayıtC', CAFE).then((c) => venueIn(c, cafe, CAFE, 5));
+  expect([await find('', null, 'rating'), await find('', null, 'busy')]).toEqual([['İnci Kahvesi', 'Şehir Parkı'], ['İnci Kahvesi', 'Şehir Parkı']]);
+  const save = (v: string) => rpc(a, 'toggle_saved', '$1', [v]);
+  expect([await save(park), await find('', null, 'saved'), await save(park), await find('', null, 'saved')]).toEqual([true, ['Şehir Parkı'], false, []]);
+  await save(bar); expect((await rpc(a, 'venue', '$1', [bar])).saved).toBe(true); expect((await rpc(b, 'venue', '$1', [bar])).saved).toBe(false);
+  await hood(a, CAFE);
+  const h = await rpc(a, 'my_checkins'); expect(h.map((x: any) => [x.name, x.rating, x.photos.length, x.active])).toEqual([['Batı Mahallesi', null, 0, true], ['İnci Kahvesi', 5, 1, false]]);
+  expect(await rpc(a, 'my_stats')).toMatchObject({ checkins: 2, venues: 1, hoods: 1, categories: 1, rated: 1, photos: 1, regular: 1 });
+  expect(await code(rpc(b, 'delete_checkin', '$1', [h[1].id]))).toBe('not_found');
+  const dump = await rpc(a, 'export_me'); expect(dump).toMatchObject({ hesap: { eposta: expect.any(String) }, profil: { name: 'KayıtA' }, checkinler: [{ yer: 'İnci Kahvesi', puan: 5 }, {}], kaydedilen_mekanlar: ['Arka Oda'] });
+  expect(JSON.stringify(dump)).not.toContain('KayıtB');
+  expect(await rpc(a, 'delete_checkin', '$1', [h[1].id])).toEqual([`${a}/gecmisfoto1.jpg`]);
+  expect((await rpc(a, 'venue', '$1', [cafe])).rating_count).toBe(1);
+});
+
+test('yeni fonksiyonlar girişsiz çağrılamaz ve her public fonksiyon kapalı listede', async () => {
+  const open = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute') or not p.prosecdef or p.proconfig is null)`);
+  expect(open).toEqual([]);
+  const admin = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'admin%' and has_function_privilege('authenticated', p.oid, 'execute')`); expect(admin).toEqual([]);
+});
