@@ -678,6 +678,13 @@ test('nabız: liste değişmediyse yalnızca özet döner', async () => {
   await rpc(b, 'send_message', '$1,$2', [m, 'selam']); const three = await rpc(a, 'pulse', '$1', [one.tag]); expect(three.matches[0]).toMatchObject({ unread: 1, my_turn: true });
 });
 
+test('aynı gönderim iki kez denenirse tek mesaj yazılır', async () => {
+  const a = await user('Kopuk', CAFE), b = await user('Hat', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true); const no = crypto.randomUUID();
+  const send = (u: string, t: string, k: string | null) => rpc(u, 'send_message', '$1,$2,$3', [m, t, k]);
+  const [x, y] = await Promise.all([send(a, 'tek', no), send(a, 'tek', no)]), z = await send(a, 'tek', no); expect(new Set([x.id, y.id, z.id]).size).toBe(1);
+  await send(b, 'benimki', no); await send(a, 'numarasız', null); await send(a, 'numarasız', null); expect((await rpc(a, 'messages', '$1', [m])).length).toBe(4);
+});
+
 test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
   const a = await user('Temiz', CAFE), b = await user('Pak', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
   const send = (t: string) => rpc(a, 'send_message', '$1,$2', [m, t]), eski = await send('eski söz'), yeni = await send('yeni söz');

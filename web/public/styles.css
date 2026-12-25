@@ -236,6 +236,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 
 /* sohbet: gün, tepki, buluşma, uyarı */
 .balon{position:relative}.balon-yazi.emoji{background:none!important;font-size:42px;line-height:1.15;padding:2px 4px}
+.bekleyen>p{opacity:.72}.bekleyen.olmadi>p{opacity:1;background:none!important;color:var(--murekkep)!important;border:2px solid var(--kirmizi)}.bekleyen.olmadi small{flex-wrap:wrap}.bekleyen.olmadi span{color:var(--hata)}
 .balon.gitti>p{background:none;color:var(--soluk);border:1px dashed var(--kenar);font-style:italic}
 .gun{align-self:stretch;text-align:center;margin:8px 0 2px;font-size:14px;color:var(--soluk);font-weight:500}
 .tepki{display:inline-block;margin:-9px 10px 0;padding:2px 8px;border-radius:14px;background:var(--zemin);border:1px solid var(--cizgi);font-size:16px;line-height:1.4;position:relative}.balon.ben>.tepki{float:right}.balon.ben>.tepki~small{clear:both}
@@ -269,7 +270,7 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .ayni{margin-top:8px;padding:8px;border-radius:6px;background:var(--sari);color:var(--koyu);font-weight:700;text-align:center}
 .onayli{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sari);color:var(--koyu)}.onayli svg{stroke-width:3.5}
 .cekim{position:relative;overflow:hidden;cursor:pointer}.cekim input{position:absolute;inset:0;opacity:0;cursor:pointer}.cekim:focus-within{outline:3px solid var(--sari);outline-offset:2px}
-.haber{position:absolute;z-index:40;left:10px;right:10px;top:calc(8px + var(--ust));display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:2px solid var(--koyu);background:#fff;color:var(--koyu);box-shadow:0 0 0 2px #fff;animation:in-asagi .25s ease-out}.haber img{flex:none;width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 25%;background:var(--koyu)}.haber small{color:var(--koyu);white-space:nowrap}@keyframes in-asagi{from{transform:translateY(-120%)}}
+.haber{position:absolute;z-index:40;left:10px;right:10px;top:calc(8px + var(--ust));display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:2px solid var(--koyu);background:#fff;color:var(--koyu);box-shadow:0 0 0 2px #fff;animation:in-asagi .25s ease-out}.haber.altta{top:calc(64px + var(--ust))}.haber img{flex:none;width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 25%;background:var(--koyu)}.haber small{color:var(--koyu);white-space:nowrap}@keyframes in-asagi{from{transform:translateY(-120%)}}
 .mekan-is{display:flex;flex-wrap:wrap;gap:4px 26px}.kaydet{text-decoration:none}.baglar{display:flex;flex-wrap:wrap;gap:0 22px}.baglar .bag{display:inline-flex;align-items:center;min-height:44px;color:var(--vurgu);font-size:16px}
 .liste li>button>svg:first-child{flex:none;color:var(--vurgu)}
 

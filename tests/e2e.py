@@ -9,7 +9,7 @@ def rest(): sql("update private.presence set updated_at = now() - interval '1 da
 im=Image.new('RGB',(2400,3200),(200,80,60)); ex=im.getexif(); gps=ex.get_ifd(0x8825); gps[1]='N'; gps[2]=(39.0,3.0,0.0); ex[0x0110]='GizliKamera'; im.save('/tmp/p.jpg', exif=ex)
 errors=[]; step=lambda s: print('✓', s)
 def signup(ctx, name, birth='1995-05-05'):
-    pg=ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: m.type=='error' and 'status of 4' not in m.text and errors.append(m.text))
+    pg=ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: m.type=='error' and 'status of 4' not in m.text and 'ERR_FAILED' not in m.text and errors.append(m.text))
     mail=f'{name.lower()}@test.local'; pg.goto(URL); pg.get_by_role('button',name='Hesap aç').click()
     pg.get_by_label('E-posta').fill(mail); pg.get_by_label('Şifre').fill('gizli1234'); pg.get_by_role('button',name='Hesap aç').click()
     pg.get_by_label('Kod').fill('000000'); pg.get_by_role('button',name='Doğrula').click(); expect(pg.get_by_role('alert')).to_contain_text('Kod yanlış')
@@ -95,6 +95,12 @@ with sync_playwright() as p:
     b2.get_by_role('button',name='Ayla, profilini gör').last.wait_for(); b2.get_by_role('textbox',name='Mesaj').fill('yarım kal'); b2.locator('.sayfa').last.get_by_role('button',name='Geri',exact=True).click(); b2.get_by_role('button',name='Keşfet',exact=True).click(); b2.wait_for_timeout(500)
     a.get_by_role('button',name=re.compile('^Sohbetler')).click(); a.locator('.sohbet-satir button').nth(1).click(); a.get_by_role('textbox',name='Mesaj').fill('Bak buradan yazdım'); a.get_by_role('button',name='Gönder').click(); a.get_by_role('button',name='Geri').click(); a.get_by_role('button',name='Profil',exact=True).click()
     expect(b2.locator('.haber')).to_contain_text('Bak buradan yazdım',timeout=20000); b2.screenshot(path=f'{OUT}/haber.png'); b2.locator('.haber').click(); expect(b2.get_by_role('textbox',name='Mesaj')).to_have_value('yarım kal'); step('başka ekrandayken haber çıktı, dokununca sohbet açıldı, yarım mesaj yerinde')
+    # bağlantı kopması: sunucu yazdı ama yanıt kayboldu; yeniden denenince tek mesaj kalmalı
+    lost=[0]
+    def drop(r):
+        lost[0]+=1; r.fetch(); r.abort()
+    b2.route('**/rpc/send_message',drop); b2.get_by_role('textbox',name='Mesaj').fill('tünelden yazıyorum'); b2.get_by_role('button',name='Gönder').click(); expect(b2.get_by_role('button',name='Yeniden dene')).to_be_visible(timeout=15000); b2.screenshot(path=f'{OUT}/gitmedi.png')
+    b2.unroute('**/rpc/send_message'); b2.get_by_role('button',name='Yeniden dene').click(); expect(b2.locator('.bekleyen')).to_have_count(0); b2.wait_for_timeout(3500); expect(b2.locator('.balon-yazi',has_text='tünelden yazıyorum')).to_have_count(1); assert lost[0]>=1; step('yanıtı kaybolan mesaj yeniden denendi, iki kez gitmedi')
     # plan, görünürlük, geçmiş, kayıtlı mekân
     a.get_by_role('button',name=re.compile('^Bugün ne yapıyorsun')).click(); a.get_by_label('Planın').fill('Ara 0532 123 45 67'); a.get_by_role('button',name='Planımı paylaş').click(); expect(a.get_by_role('alert')).to_contain_text('telefon'); a.get_by_label('Planın').fill('Sahilde yürüyüş'); a.get_by_role('button',name='Planımı paylaş').click(); expect(a.locator('.plan-satir')).to_contain_text('Sahilde yürüyüş')
     b2.get_by_role('button',name='Ayla, profilini gör').last.click(); expect(b2.locator('.plan')).to_contain_text('Sahilde yürüyüş'); b2.get_by_role('button',name='Geri').last.click(); step('günün planı paylaşıldı, telefon numarası reddedildi')

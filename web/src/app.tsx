@@ -93,7 +93,14 @@ export function App({ api }: { api: Backend }) {
   useEffect(() => { const f = (t: string) => { if (['kesfet', 'checkin', 'sohbet', 'profil'].includes(t)) { setTab(t as Tab); setStack([]); } }; (window as any).__semtdasTab = f; f(location.hash.slice(1)); }, []);
 
   const ctx = useMemo<Ctx | null>(() => me && ({ api, me, place, setMe, call, refreshPlace, toast, openVenue: (id) => setStack(push('mekan', id)), go: setTab, openCity: () => setStack(push('sehir')), openPerson: (id) => setStack(push('kisi', id)), tick, changed: () => { setTick((n) => n + 1); loadMatches(); },
-    openChat: (id) => { loadMatches().then(() => setStack((s) => push('sohbet', id)(s.filter((x) => x.k !== 'kisi')))); } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
+    openChat: (id) => {
+      const open = () => setStack((s) => push('sohbet', id)(s.filter((x) => x.k !== 'kisi')));
+      if (known.current.has(id)) return open();
+      // Yeni eşleşme listede henüz yok: önce liste gelir. Bu arada kişi başka yere geçtiyse sohbet kendiliğinden üste atlamaz.
+      const from = where.current; loadMatches().then(() => where.current === from && open());
+    } }), [api, me, place, call, refreshPlace, toast, loadMatches, tick]);
+  const known = useRef(new Set<string>()); known.current = new Set((matches ?? []).map((m) => m.id));
+  const where = useRef(''); where.current = tab + stack.map((x) => x.k + x.id).join();
 
   const checkin = me?.checkin && +new Date(me.checkin.expires_at) > now ? me.checkin : null;
   const unread = (matches ?? []).reduce((n, m) => n + m.unread, 0) + (status?.mentions ?? 0); const pop = () => setStack((s) => s.slice(0, -1));
@@ -137,7 +144,7 @@ export function App({ api }: { api: Backend }) {
         onYes={async () => { try { setMe(await call<Me>('check_out')); } catch (e) { toast(textOf(e)); } setLeaving(false); }} />}
     </AppCtx.Provider>);
 
-  return <div className="app">{news && active && <button type="button" className="haber" onClick={() => { ctx?.openChat(news.id); setNews(null); }}><img src={api.photoUrl(news.photo ?? '', true)} alt="" /><span className="orta"><b>{news.name}</b><small>{news.text}</small></span></button>}{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div>;
+  return <div className="app">{news && active && <button type="button" className={'haber' + (stack.length ? ' altta' : '')} onClick={() => { ctx?.openChat(news.id); setNews(null); }}><img src={api.photoUrl(news.photo ?? '', true)} alt="" /><span className="orta"><b>{news.name}</b><small>{news.text}</small></span></button>}{api.demo && inside && <DemoBar onMove={() => refreshPlace()} />}{body}<div className="bildirim" role="status">{note && <span>{note}</span>}</div></div>;
 }
 
 function DemoBar({ onMove }: { onMove(): void }) {
