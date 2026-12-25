@@ -1,0 +1,6 @@
+:root{color-scheme:light}
+body{margin:0;background:#fff;color:#101c3f;font:16px/1.6 "Fira Sans",system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:22px 20px 60px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:19px;margin:28px 0 6px}
+p,ul{margin:0 0 12px}ul{padding-left:20px}li{margin-bottom:5px}a{color:#14327f}
+.tarih{color:#525c78}

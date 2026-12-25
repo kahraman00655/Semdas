@@ -1,0 +1,25 @@
+name: Şehir verisini yükle
+on:
+  workflow_dispatch:
+    inputs:
+      sehir:
+        description: "İl adı, Türkçe karakterlerle (örn. Eskişehir)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  yukle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/import-city.mjs "$SEHIR"
+        env:
+          SEHIR: ${{ inputs.sehir }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

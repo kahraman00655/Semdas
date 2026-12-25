@@ -1,0 +1,133 @@
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useBack } from './native';
+import type { Backend, Me, Place } from './types';
+
+export type Ctx = {
+  api: Backend; me: Me; place: Place | null; setMe(m: Me): void;
+  /** Sunucu çağrısı; konum bayatladıysa tazeleyip bir kez daha dener. */
+  call<T = any>(fn: string, args?: Record<string, unknown>): Promise<T>;
+  refreshPlace(silent?: boolean): Promise<void>;
+  toast(text: string): void;
+  openChat(matchId: string): void; openCity(): void; openVenue(id: string): void; go(tab: Tab): void;
+};
+export type Tab = 'kesfet' | 'checkin' | 'sohbet' | 'profil';
+export const AppCtx = createContext<Ctx>(null as any);
+export const useApp = () => useContext(AppCtx);
+
+const PATHS: Record<string, React.ReactNode> = {
+  kesfet: <><rect x="4" y="6" width="12" height="15" rx="2" /><path d="M9 3h9a2 2 0 0 1 2 2v12" /></>,
+  checkin: <><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+  sohbet: <path d="M4 5h16v11H11l-5 4v-4H4z" />,
+  profil: <><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.5 4-6.5 8-6.500s7.2 2 8 6.5" /></>,
+  kalp: <path d="M12 20S4 15 4 9.200A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 20 9.200C20 15 12 20 12 20z" />,
+  carpi: <path d="M6 6l12 12M18 6L6 18" />,
+  geri: <path d="M14.5 5L7.5 12l7 7" />,
+  ileri: <path d="M9.5 5l7 7-7 7" />,
+  nokta: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
+  arti: <path d="M12 5v14M5 12h14" />,
+  ara: <><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>,
+  sehir: <path d="M3 21h18M5 21V9l5-3v15M10 21V11h9v10M13 14.5h3M13 18h3" />,
+  kamera: <><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
+  gonder: <path d="M4 12l16-7-5 15-3-6z" />,
+  kilit: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+};
+export const Icon = ({ n, size = 24, fill }: { n: string; size?: number; fill?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[n]}</svg>
+);
+export const Star = ({ on, size = 16 }: { on: boolean; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={on ? 'yildiz dolu' : 'yildiz'} aria-hidden="true"><path d="M12 2.500l2.9 6.2 6.7.8-5 4.6 1.4 6.7-6-3.4-6 3.4 1.4-6.7-5-4.6 6.7-.8z" /></svg>
+);
+export const upper = (s: string) => s.toLocaleUpperCase('tr');
+
+/** Sokak tabelası: uygulamanın üst kısmı, bulunduğun yeri gösteren emaye bir tabeladır. */
+export function Plate({ title, sub, active, children }: { title: string; sub?: React.ReactNode; active?: boolean; children?: React.ReactNode }) {
+  const long = title.length > 16 ? ' uzun' : '';
+  return (
+    <header className={'tabela' + (active ? ' aktif' : '')} key={active ? 'a' : 'p'}>
+      <div className="tabela-ic">
+        <i /><i /><i /><i />
+        <div className="tabela-yazi"><h1 className={'plaka' + long}>{upper(title)}</h1>{sub && <p>{sub}</p>}</div>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+export function Button({ busy, kind = 'ana', children, ...p }: { busy?: boolean; kind?: 'ana' | 'ikincil' | 'kirmizi' | 'sari' | 'duz' } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" {...p} disabled={busy || p.disabled} aria-busy={busy} className={`dugme ${kind} ${p.className ?? ''}`}>{busy ? <span className="donen" /> : children}</button>;
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
+  useBack(onClose);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const was = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => was?.focus?.(); }, []);
+  return (
+    <div className="perde" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="cekmece" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+        <div className="cekmece-ust"><h2>{title}</h2><button type="button" className="ikon" onClick={onClose} aria-label="Kapat"><Icon n="carpi" /></button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Page({ title, onBack, right, children, foot }: { title: string; onBack(): void; right?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode }) {
+  useBack(onBack);
+  return (
+    <section className="sayfa" aria-label={title}>
+      <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button><h2>{title}</h2>{right ?? <span className="ikon" />}</div>
+      <div className="kaydir">{children}</div>
+      {foot && <div className="sayfa-alt">{foot}</div>}
+    </section>
+  );
+}
+
+export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+  return <div className="bos"><h2>{title}</h2><p>{text}</p>{children}</div>;
+}
+export const Loading = () => <div className="bos"><span className="donen buyuk" role="status" aria-label="Yükleniyor" /></div>;
+
+export function Confirm({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes(): Promise<void>; onClose(): void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title={title} onClose={onClose}><p className="metin">{text}</p>
+      <Button kind="kirmizi" busy={busy} onClick={async () => { setBusy(true); await onYes(); setBusy(false); }}>{action}</Button>
+      <Button kind="duz" onClick={onClose}>Vazgeç</Button></Sheet>
+  );
+}
+
+const REASONS: [string, string][] = [['taciz', 'Taciz ya da tehdit'], ['cinsel', 'Cinsel içerik'], ['yas', '18 yaşından küçük görünüyor'], ['sahte', 'Sahte profil ya da dolandırıcılık'], ['nefret', 'Nefret söylemi'], ['spam', 'Reklam ya da spam'], ['diger', 'Başka bir sorun']];
+export const reasonText = (r: string) => REASONS.find((x) => x[0] === r)?.[1] ?? r;
+export function ReportSheet({ kind, target, onClose }: { kind: string; target: string; onClose(): void }) {
+  const { call, toast } = useApp();
+  const [reason, setReason] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
+  return (
+    <Sheet title="Şikayet et" onClose={onClose}>
+      <fieldset className="secenek">{REASONS.map(([k, t]) => <label key={k}><input type="radio" name="sebep" checked={reason === k} onChange={() => setReason(k)} />{t}</label>)}</fieldset>
+      <label className="alan">Eklemek istediğin bir şey (isteğe bağlı)<textarea rows={3} maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} /></label>
+      <p className="ipucu">Şikayetin karşı tarafa gösterilmez. Acil bir tehlike varsa 112’yi ara.</p>
+      <Button kind="kirmizi" disabled={!reason} busy={busy} onClick={async () => {
+        setBusy(true);
+        try { await call('report', { p_kind: kind, p_target: target, p_reason: reason, p_details: details }); toast('Şikayetin alındı. İnceleyeceğiz.'); onClose(); }
+        catch (e: any) { toast(e.message); setBusy(false); }
+      }}>Şikayet et</Button>
+    </Sheet>
+  );
+}
+
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], every = 0) {
+  const { toast } = useApp();
+  const [data, setData] = useState<T | null>(null);
+  const fn = useRef(load); fn.current = load;
+  const run = async (quiet = false) => { try { setData(await fn.current()); } catch (e: any) { if (!quiet) toast(e.message); } };
+  useEffect(() => {
+    let on = true;
+    fn.current().then((d) => on && setData(d), (e) => on && toast(e.message));
+    const t = every ? setInterval(() => document.visibilityState === 'visible' && run(true), every) : 0;
+    return () => { on = false; clearInterval(t); };
+  }, deps);
+  return [data, run, setData] as const;
+}
+export function useNow(ms: number) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((n) => n + 1), ms); return () => clearInterval(t); }, [ms]); return Date.now(); }
+export const left = (iso: string, now: number) => { const m = Math.max(0, Math.ceil((+new Date(iso) - now) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ''}` : `${m} dk`; };
+export const dist = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`);

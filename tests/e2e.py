@@ -1,0 +1,83 @@
+"""İki gerçek kullanıcıyla uçtan uca deneme (Chrome + gerçek Postgres).  Önce: tests/pg.sh ve bun tests/server.ts"""
+import re, sys, urllib.request, urllib.parse
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+URL='http://127.0.0.1:8787'; OUT='/tmp/e2e'; import os; os.makedirs(OUT, exist_ok=True)
+CAFE={'latitude':39.0501,'longitude':30.0500,'accuracy':15}; STREET={'latitude':39.0545,'longitude':30.0500,'accuracy':15}; AWAY={'latitude':36.0,'longitude':28.0,'accuracy':15}
+def sql(q): urllib.request.urlopen(urllib.request.Request(URL+'/test/sql', q.encode()))
+def rest(): sql("update private.presence set updated_at = now() - interval '1 day'")
+im=Image.new('RGB',(2400,3200),(200,80,60)); ex=im.getexif(); gps=ex.get_ifd(0x8825); gps[1]='N'; gps[2]=(39.0,3.0,0.0); ex[0x0110]='GizliKamera'; im.save('/tmp/p.jpg', exif=ex)
+errors=[]; step=lambda s: print('✓', s)
+def signup(ctx, name, birth='1995-05-05'):
+    pg=ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: m.type=='error' and 'status of 4' not in m.text and errors.append(m.text))
+    mail=f'{name.lower()}@test.local'; pg.goto(URL); pg.get_by_role('button',name='Hesap aç').click()
+    pg.get_by_label('E-posta').fill(mail); pg.get_by_label('Şifre').fill('gizli1234'); pg.get_by_role('button',name='Hesap aç').click()
+    pg.get_by_label('Kod').fill('000000'); pg.get_by_role('button',name='Doğrula').click(); expect(pg.get_by_role('alert')).to_contain_text('Kod yanlış')
+    pg.get_by_label('Kod').fill('123456'); pg.get_by_role('button',name='Doğrula').click()
+    pg.get_by_label('Fotoğraf ekle').set_input_files('/tmp/p.jpg'); expect(pg.locator('.foto img')).to_have_count(1)
+    pg.get_by_label('Ad', exact=True).fill(name); pg.get_by_label('Doğum tarihi').fill(birth); pg.get_by_label('Hakkında').fill('Kahve ve uzun yürüyüş severim.')
+    pg.get_by_role('checkbox').check(); pg.screenshot(path=f'{OUT}/profil-{name}.png'); pg.get_by_role('button',name='Profili oluştur').click()
+    return pg
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome')
+    mk=lambda g: b.new_context(viewport={'width':392,'height':820}, device_scale_factor=2, has_touch=True, locale='tr-TR', geolocation=g, permissions=['geolocation'])
+    A,B=mk(CAFE),mk(CAFE)
+    young=mk(CAFE); y=signup(young,'Genc','2015-01-01'); expect(y.get_by_role('alert')).to_contain_text('18 yaş'); young.close(); step('18 yaş altı kayıt olamadı')
+    a=signup(A,'Ayla'); expect(a.get_by_role('button',name='Konumu aç')).to_be_visible(); a.screenshot(path=f'{OUT}/izin.png'); a.get_by_role('button',name='Konumu aç').click()
+    expect(a.locator('.tabela h1')).to_have_text('BATI MAHALLESİ'); step('konum doğrulandı, tabelada mahalle adı var')
+    path=a.evaluate("fetch('/rest/v1/rpc/me',{method:'POST',body:'{}',headers:{authorization:'Bearer '+JSON.parse(localStorage['semtdas.session']).access_token}}).then(r=>r.json()).then(j=>j.profile.photos[0])")
+    raw=urllib.request.urlopen(f'{URL}/storage/v1/object/public/photos/{path}').read(); open('/tmp/up.jpg','wb').write(raw); u=Image.open('/tmp/up.jpg')
+    assert max(u.size)==1280 and not dict(u.getexif()) and b'GizliKamera' not in raw; step(f'fotoğraf küçültüldü {u.size}, içindeki GPS/kamera bilgisi silindi')
+    b2=signup(B,'Bora'); b2.get_by_role('button',name='Konumu aç').click(); expect(b2.locator('.kart h2').first).to_contain_text('Ayla'); step('Bora, Ayla’yı keşfette gördü')
+    # check-in: uzaktan engel
+    a.get_by_role('button',name='Check-in',exact=True).click(); expect(a.get_by_text('İnci Kahvesi')).to_be_visible(); a.screenshot(path=f'{OUT}/mekanlar.png')
+    rest(); A.set_geolocation(STREET); a.get_by_role('button',name=re.compile('İnci Kahvesi')).click(); a.get_by_role('button',name=re.compile('check-in yap|Konumumu yenile')).first.wait_for()
+    if a.get_by_role('button',name='Buraya check-in yap').is_visible():
+        a.get_by_role('button',name='Buraya check-in yap').click(); a.get_by_role('button',name='Check-in yap',exact=True).click(); expect(a.get_by_role('alert')).to_contain_text('Bu mekânda görünmüyorsun'); a.get_by_role('button',name='Kapat').click()
+    expect(a.get_by_role('button',name='Konumumu yenile')).to_be_visible(); a.screenshot(path=f'{OUT}/uzakta.png'); step('mekândan 480 m ötede check-in engellendi')
+    rest(); A.set_geolocation(CAFE); a.get_by_role('button',name='Konumumu yenile').click(); a.get_by_role('button',name='Buraya check-in yap').click()
+    a.get_by_role('radio',name='5 yıldız').click(); a.get_by_label('Yorum (isteğe bağlı)').fill('Sabahları sakin.'); a.get_by_label('Fotoğraf ekle').set_input_files('/tmp/p.jpg'); expect(a.locator('.cekmece .foto img')).to_have_count(1)
+    a.screenshot(path=f'{OUT}/form.png'); a.get_by_role('button',name='Check-in yap',exact=True).click(); expect(a.get_by_text('şimdi burada')).to_be_visible(); expect(a.locator('.serit img')).to_have_count(1); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/mekan.png')
+    a.get_by_role('button',name='Geri').click(); expect(a.locator('.tabela.aktif h1')).to_have_text('İNCİ KAHVESİ'); step('mekânda check-in, puan, yorum ve fotoğraf geçti; tabela sarıya döndü')
+    # Bora uzakta değil ama check-in yapmadı: kim olduğunu göremez
+    b2.get_by_role('button',name='Check-in',exact=True).click(); b2.get_by_role('button',name=re.compile('İnci Kahvesi')).click(); expect(b2.get_by_text('Şu an 1 kişi burada')).to_be_visible(); expect(b2.get_by_text('şimdi burada')).to_have_count(0); step('check-in yapmayan, mekânda kimin olduğunu göremedi')
+    b2.get_by_role('button',name='Buraya check-in yap').click(); b2.get_by_role('button',name='Check-in yap',exact=True).click(); expect(b2.get_by_text('Ayla')).to_be_visible(); b2.get_by_role('button',name='Geri').click()
+    # keşfet, sürükleyerek beğeni
+    b2.get_by_role('button',name='Keşfet').click(); expect(b2.locator('.yakin.cok')).to_have_text('Aynı mekânda'); b2.wait_for_timeout(300); b2.screenshot(path=f'{OUT}/kesfet.png')
+    box=b2.locator('.kart').last.bounding_box(); b2.mouse.move(box['x']+180,box['y']+300); b2.mouse.down(); b2.mouse.move(box['x']+240,box['y']+300,steps=4); b2.mouse.move(box['x']+330,box['y']+302,steps=6); b2.screenshot(path=f'{OUT}/surukle.png'); b2.mouse.up()
+    expect(b2.get_by_text('Şimdilik bu kadar')).to_be_visible(); b2.get_by_role('button',name='Sohbetler').click(); expect(b2.get_by_text('Henüz eşleşmen yok')).to_be_visible(); step('tek taraflı beğeni sohbet açmadı')
+    a.get_by_role('button',name='Keşfet').click(); a.get_by_role('button',name='Beğen').click(); expect(a.get_by_role('dialog',name='Eşleştiniz')).to_be_visible(); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/eslesme.png')
+    a.get_by_role('button',name='Mesaj yaz').click(); a.get_by_role('textbox',name='Mesaj').fill('Selam! Cam kenarındayım.\n<b>kalın mı?</b>'); a.get_by_role('button',name='Gönder').click(); expect(a.locator('.balon.ben')).to_have_count(1); step('karşılıklı beğenide sohbet açıldı')
+    expect(b2.locator('nav .rozet')).to_have_text('1',timeout=20000); b2.get_by_role('button',name=re.compile('Ayla')).click(); expect(b2.locator('.balon p')).to_have_text('Selam! Cam kenarındayım.\n<b>kalın mı?</b>')
+    b2.get_by_role('textbox',name='Mesaj').fill('Geliyorum.'); b2.get_by_role('button',name='Gönder').click(); expect(a.locator('.balon p').nth(1)).to_have_text('Geliyorum.',timeout=8000); a.screenshot(path=f'{OUT}/sohbet.png'); step('mesajlar iki yönde ulaştı, HTML metin olarak kaldı')
+    # şehir sohbeti: iki yönlü, bağlantı engeli, silme, engelleme
+    a.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name='Sohbetler').click()
+    for pg in (a,b2):
+        pg.get_by_role('button',name=re.compile('^Sohbetler')).click(); pg.get_by_role('button',name=re.compile('Testşehir sohbeti')).click()
+    say=lambda pg,t: (pg.get_by_role('textbox',name='Mesaj').fill(t), pg.get_by_role('button',name='Gönder').click())
+    say(a,'Selam şehir <i>x</i>'); expect(b2.locator('.balon p')).to_have_text('Selam şehir <i>x</i>',timeout=9000)
+    say(b2,'kazan.com gelin'); expect(b2.get_by_text('bağlantı, telefon ya da IBAN')).to_be_visible(); expect(b2.get_by_role('textbox',name='Mesaj')).to_have_value('kazan.com gelin')
+    say(b2,'Merhaba Ayla'); expect(a.locator('.balon p').nth(1)).to_have_text('Merhaba Ayla',timeout=9000); a.wait_for_timeout(200); a.screenshot(path=f'{OUT}/sehir.png'); step('şehir sohbeti iki yönde çalıştı, bağlantı engellendi')
+    b2.locator('.oda-satir.ben-yazdim').get_by_role('button',name='Sil').click(); expect(b2.locator('.balon')).to_have_count(1)
+    a.get_by_role('button',name='Bora seçenekleri').click(); a.wait_for_timeout(300); a.screenshot(path=f'{OUT}/sehir-kisi.png'); a.get_by_role('button',name='Kapat').click()
+    b2.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name=re.compile('^.*Ayla')).last.click(); expect(b2.locator('.balon')).to_have_count(2); step('kendi mesajını sildi')
+    # şehir dışı kilidi
+    rest(); A.set_geolocation(AWAY); a.reload(); expect(a.get_by_text('Burada Semtdaş yok')).to_be_visible(); a.screenshot(path=f'{OUT}/kilitli.png'); a.get_by_role('button',name='Hesabım').click(); expect(a.get_by_role('button',name='Hesabımı sil')).to_be_visible(); step('şehir dışında her şey kilitlendi, hesap silme açık kaldı')
+    a.evaluate("document.querySelector('.sayfa .kaydir').scrollTo(0,0)"); a.screenshot(path=f'{OUT}/hesap.png')
+    # şikayet ve moderasyon
+    b2.get_by_role('button',name='Şikayet et').click(); b2.get_by_label('Taciz ya da tehdit').check(); b2.get_by_role('button',name='Şikayet et',exact=True).last.click(); expect(b2.get_by_text('Şikayetin alındı')).to_be_visible(); step('mesaj şikayet edildi')
+    sql("insert into private.moderators select id from auth.users where email='bora@test.local'"); b2.reload(); b2.get_by_role('button',name='Profil').click(); b2.get_by_role('button',name='Şikayetleri incele').click(); expect(b2.get_by_text('Mesaj: Taciz ya da tehdit')).to_be_visible(); b2.wait_for_timeout(300); b2.screenshot(path=f'{OUT}/moderasyon.png'); b2.get_by_role('button',name='Kaldır').click(); expect(b2.get_by_text('Bekleyen şikayet yok')).to_be_visible(); step('moderatör şikayeti sonuçlandırdı')
+    b2.get_by_role('button',name='Geri').click(); b2.get_by_role('button',name=re.compile('^Gizlilik')).click(); b2.wait_for_timeout(500); b2.screenshot(path=f'{OUT}/gizlilik.png'); b2.get_by_role('button',name='Geri').click()
+    # hesap silme
+    a.get_by_role('button',name='Hesabımı sil').click(); a.get_by_role('dialog').get_by_role('button',name='Hesabımı sil').click(); expect(a.get_by_role('button',name='Giriş yap')).to_be_visible()
+    try: urllib.request.urlopen(f'{URL}/storage/v1/object/public/photos/{path}'); raise SystemExit('fotoğraf silinmedi')
+    except urllib.error.HTTPError as e: assert e.code==404
+    b2.get_by_role('button',name='Sohbetler').click(); expect(b2.get_by_text('Henüz eşleşmen yok')).to_be_visible(timeout=20000); step('hesap silindi: fotoğraflar ve sohbet de gitti')
+    # şifre yenileme + yeniden giriş, süresi dolan oturum
+    b2.get_by_role('button',name='Profil').click(); b2.get_by_role('button',name='Çıkış yap').click(); b2.get_by_role('dialog').get_by_role('button',name='Çıkış yap').click()
+    b2.get_by_role('button',name='Giriş yap').click(); b2.get_by_label('E-posta').fill('bora@test.local'); b2.get_by_label('Şifre').fill('yanlis123'); b2.get_by_role('button',name='Giriş yap').click(); expect(b2.get_by_role('alert')).to_contain_text('yanlış')
+    b2.get_by_role('button',name='Şifremi unuttum').click(); b2.get_by_role('button',name='Kod gönder').click(); b2.get_by_label('Kod').fill('654321'); b2.get_by_label('Yeni şifre').fill('yenisifre9'); b2.get_by_role('button',name='Şifreyi kaydet').click(); expect(b2.locator('.tabela h1')).to_be_visible(); step('şifre yenilendi')
+    b2.evaluate("(()=>{const s=JSON.parse(localStorage['semtdas.session']);s.access_token='bozuk';localStorage['semtdas.session']=JSON.stringify(s)})()"); b2.reload(); expect(b2.locator('.tabela h1')).to_be_visible(); step('süresi dolan oturum kendiliğinden yenilendi')
+    b.close()
+assert not errors, errors
+print('HATA YOK')

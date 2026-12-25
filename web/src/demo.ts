@@ -1,0 +1,177 @@
+// Sunucusuz deneme modu: aynı kuralları bellekte uygular. Sayfa yenilenince sıfırlanır.
+import { AppError } from './errors';
+import type { Backend, Card, Checkin, Match, Message, Venue } from './types';
+
+export const SPOTS = {
+  kafe: { label: 'Köşe Kahve’desin', lat: 0.05, lon: 0.05 },
+  sokak: { label: 'Aynı mahallede, 400 m ötede', lat: 0.0536, lon: 0.05 },
+  disari: { label: 'Şehir dışında', lat: 5, lon: 5 },
+} as const;
+let spot: keyof typeof SPOTS = 'kafe';
+export const getSpot = () => spot;
+export const setSpot = (s: keyof typeof SPOTS) => { spot = s; };
+
+const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.round(Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111320);
+const fail = (code: string): never => { throw new AppError(code); };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type V = { id: string; name: string; category: string; lat: number; lon: number; r: number; photos: { id: number; path: string; user_id: string }[];
+  log: { id: string; user_id: string; name: string; rating: number | null; comment: string | null; until: number; days_ago: number }[] };
+
+const people: (Card & { venue?: string; hood: boolean; replies: string[] })[] = [
+  { id: 'p1', name: 'Defne', age: 27, bio: 'Pazar sabahı kahve ve uzun yürüyüş. Mahallenin kedilerini adıyla bilirim.', photos: ['demo/1.svg', 'demo/kahve.svg'], proximity: '', close: false, venue: 'v1', hood: true, replies: ['Selam! Ben de Köşe Kahve’deyim, cam kenarında.', 'Buranın filtre kahvesini denedin mi?'] },
+  { id: 'p2', name: 'Emre', age: 31, bio: 'Bisiklet, eski plak ve iyi bir mercimek çorbası.', photos: ['demo/2.svg'], proximity: '', close: false, venue: 'v1', hood: true, replies: ['Merhaba, buralı mısın?'] },
+  { id: 'p3', name: 'Selin', age: 25, bio: 'Film sonrası uzun uzun konuşacak biri arıyorum.', photos: ['demo/3.svg', 'demo/sinema.svg'], proximity: '', close: false, hood: true, replies: ['Selam! En son hangi filmi izledin?'] },
+  { id: 'p4', name: 'Kerem', age: 29, bio: 'Akşamları sahada, hafta sonu mutfakta.', photos: ['demo/4.svg', 'demo/park.svg'], proximity: '2 km’den yakın', close: false, hood: false, replies: ['Selam!'] },
+  { id: 'p5', name: 'Zeynep', age: 33, bio: 'Seramik atölyem var, ellerim hep çamurlu.', photos: ['demo/5.svg'], proximity: '2-5 km uzakta', close: false, hood: false, replies: ['Merhaba!'] },
+  { id: 'p6', name: 'Can', age: 28, bio: 'Yeni taşındım, mahalleyi öğreniyorum.', photos: ['demo/6.svg'], proximity: '5-10 km uzakta', close: false, hood: false, replies: ['Selam, sen kaç yıldır buradasın?'] },
+];
+
+export class Demo implements Backend {
+  demo = true;
+  private in = false; private n = 100;
+  private files = new Map<string, string>();
+  private profile: any = null; private hide = false; private checkin: (Checkin & { hood: boolean }) | null = null;
+  private seen = new Set<string>(); private blocked = new Set<string>();
+  private matches: (Match & { log: Message[]; readTo: number })[] = [];
+  private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
+    .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
+  private say(id: number, who: string, body: string, ago = 0) { const p = people.find((x) => x.id === who)!; return { id, user_id: who, name: p.name, age: p.age, photo: p.photos[0], mine: false, body, at: new Date(Date.now() - ago * 60000).toISOString() }; }
+  private venues: V[] = [
+    { id: 'v1', name: 'Köşe Kahve', category: 'kafe', lat: 0.0502, lon: 0.0501, r: 80, photos: [{ id: 1, path: 'demo/kahve.svg', user_id: 'p1' }],
+      log: [this.v('p1', 'Defne', 5, 'Filtre kahvesi çok iyi, sabahları sakin.', 1.8), this.v('p2', 'Emre', 4, 'Arka bahçesi güzel.', 0.7), this.v('p3', 'Selin', 4, null, -1, 3)] },
+    { id: 'v2', name: 'Çınar Parkı', category: 'park', lat: 0.0512, lon: 0.0489, r: 120, photos: [{ id: 2, path: 'demo/park.svg', user_id: 'p4' }], log: [this.v('p4', 'Kerem', 4, 'Akşam serinliği için birebir.', -1, 1)] },
+    { id: 'v3', name: 'Lokanta Yedi', category: 'restoran', lat: 0.0487, lon: 0.0515, r: 80, photos: [], log: [this.v('p5', 'Zeynep', 5, 'Öğle menüsü her gün değişiyor.', -1, 6)] },
+    { id: 'v4', name: 'Sahne Sinema', category: 'kultur', lat: 0.0540, lon: 0.0477, r: 80, photos: [{ id: 3, path: 'demo/sinema.svg', user_id: 'p3' }], log: [this.v('p3', 'Selin', 5, 'Eski salon, yeni ses sistemi.', -1, 2)] },
+  ];
+  private v(user_id: string, name: string, rating: number | null, comment: string | null, hours: number, days_ago = 0) {
+    return { id: 'c' + Math.random().toString(36).slice(2), user_id, name, rating, comment, until: hours > 0 ? Date.now() + hours * 36e5 : 0, days_ago };
+  }
+
+  signedIn() { return this.in; }
+  async signUp() { await wait(250); this.in = true; return 'in' as const; }
+  async signIn() { await wait(250); this.in = true; }
+  async verify() { this.in = true; }
+  async resend() {} async recover() {} async setPassword() {}
+  async signOut() { this.in = false; dispatchEvent(new Event('semtdas:out')); }
+  async upload(_u: string, f: Blob) { const k = `local/${++this.n}`; this.files.set(k, URL.createObjectURL(f)); return k; }
+  async removeFiles() {}
+  photoUrl(p: string) { return this.files.get(p) ?? p; }
+  /** Önizlemede doğrudan içeriden başlamak için. */
+  enter() {
+    this.in = true;
+    this.profile = { name: 'Deniz', birth_date: '1997-04-12', age: 29, bio: 'Bu hesap denemedir. Profil sekmesinden değiştirebilirsin.', photos: ['demo/7.svg'] };
+  }
+
+  private here(f: any) { return { lat: f.p_lat, lon: f.p_lon }; }
+  private city() { if (spot === 'disari') fail('outside_city'); return SPOTS[spot]; }
+  private json(v: V): Venue {
+    const d = meters(SPOTS[spot], v), last = new Map<string, number>();
+    for (const c of v.log) if (c.rating && !last.has(c.user_id)) last.set(c.user_id, c.rating);
+    const r = [...last.values()];
+    return { id: v.id, name: v.name, category: v.category, neighborhood: 'Çınaraltı', distance_m: d, here: d <= v.r,
+      rating: r.length ? Math.round((r.reduce((a, b) => a + b) / r.length) * 10) / 10 : null, rating_count: r.length,
+      active_count: v.log.filter((c) => c.until > Date.now()).length };
+  }
+  private near(p: (typeof people)[number]): Card {
+    const c = this.checkin, venue = !!c?.venue_id && c.venue_id === p.venue, hood = !!c && p.hood;
+    return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood,
+      proximity: venue ? 'Aynı mekânda' : hood ? 'Aynı mahallede' : p.proximity || '2 km’den yakın' };
+  }
+
+  async rpc(fn: string, a: any = {}): Promise<any> {
+    await wait(120);
+    if (this.checkin && +new Date(this.checkin.expires_at) < Date.now()) this.checkin = null;
+    const find = (id: string) => this.venues.find((v) => v.id === id) ?? fail('not_found');
+    const until = () => new Date(Date.now() + 3 * 36e5).toISOString();
+    const endVisit = () => { for (const v of this.venues) for (const c of v.log) if (c.user_id === 'me') c.until = 0; };
+    switch (fn) {
+      case 'me': return { id: 'me', profile: this.profile, banned: false, moderator: false, hide_checkins: this.hide, checkin: this.checkin };
+      case 'save_profile': {
+        if (!a.p_photos?.length) fail('photo_required');
+        const birth = this.profile?.birth_date ?? a.p_birth_date, t = new Date(), b = new Date(birth);
+        const age = t.getFullYear() - b.getFullYear() - (t < new Date(t.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
+        if (!birth || Number.isNaN(+b)) fail('bad_birth_date');
+        if (age < 18) fail('underage');
+        this.profile = { name: a.p_name.trim(), bio: a.p_bio.trim(), birth_date: birth, age, photos: a.p_photos };
+        return this.rpc('me');
+      }
+      case 'ping': {
+        const inside = spot !== 'disari';
+        if (!inside) { this.checkin = null; endVisit(); }
+        return { in_city: inside, city: inside ? 'Demo Şehri' : null, neighborhood: inside ? 'Çınaraltı' : null, district: inside ? 'Merkez' : null };
+      }
+      case 'nearby_venues': this.city(); return this.venues.map((v) => this.json(v)).sort((x, y) => x.distance_m - y.distance_m);
+      case 'search_venues': { this.city(); const q = a.p_query.toLocaleLowerCase('tr'); return this.venues.filter((v) => v.name.toLocaleLowerCase('tr').includes(q)).map((v) => this.json(v)); }
+      case 'venue': {
+        this.city(); const v = find(a.p_id), hereNow = this.checkin?.venue_id === v.id;
+        return { ...this.json(v), here_now: hereNow, photos: v.photos.filter((p) => !this.blocked.has(p.user_id)),
+          checkins: v.log.filter((c) => !this.blocked.has(c.user_id) && (c.user_id === 'me' || hereNow || c.until < Date.now()))
+            .map((c) => ({ ...c, active: c.until > Date.now() })) };
+      }
+      case 'check_in_neighborhood':
+        this.city(); endVisit();
+        this.checkin = { id: 'x' + ++this.n, kind: 'neighborhood', venue_id: null, name: 'Çınaraltı', expires_at: until(), hood: true };
+        return this.rpc('me');
+      case 'check_in_venue': {
+        this.city(); const v = find(a.p_venue);
+        if (meters(this.here(a), v) > v.r) fail('not_at_venue');
+        endVisit();
+        v.log.unshift({ ...this.v('me', this.profile.name, a.p_rating, a.p_comment || null, 3) });
+        for (const p of a.p_photos ?? []) v.photos.unshift({ id: ++this.n, path: p, user_id: 'me' });
+        this.checkin = { id: 'x' + ++this.n, kind: 'venue', venue_id: v.id, name: v.name, expires_at: until(), hood: true };
+        return this.rpc('me');
+      }
+      case 'check_out': this.checkin = null; endVisit(); return this.rpc('me');
+      case 'add_venue': {
+        const s = this.city(), v: V = { id: 'n' + ++this.n, name: a.p_name.trim(), category: a.p_category, lat: s.lat, lon: s.lon, r: 80, photos: [], log: [] };
+        this.venues.push(v); return this.json(v);
+      }
+      case 'discover': {
+        this.city();
+        const rank = (c: Card) => (c.proximity === 'Aynı mekânda' ? 0 : c.close ? 1 : 2);
+        return people.filter((p) => !this.seen.has(p.id) && !this.blocked.has(p.id)).map((p) => this.near(p)).sort((x, y) => rank(x) - rank(y));
+      }
+      case 'swipe': {
+        this.city(); this.seen.add(a.p_to);
+        const had = this.matches.find((m) => m.user_id === a.p_to); if (had) return { matched: true, match_id: had.id };
+        const p = people.find((x) => x.id === a.p_to)!;
+        if (!a.p_like || p.id === 'p4' || p.id === 'p6') return { matched: false, match_id: null };
+        const m = { id: 'm' + p.id, user_id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, created_at: new Date().toISOString(), unread: 0, last: null, log: [], readTo: 0 };
+        this.matches.unshift(m); return { matched: true, match_id: m.id };
+      }
+      case 'matches': this.city(); return this.matches.map(({ log, readTo, ...m }) => ({ ...m, last: log.at(-1) ?? null, unread: log.filter((g) => !g.mine && g.id > readTo).length }));
+      case 'messages': {
+        this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match');
+        const r = m.log.filter((g) => g.id > (a.p_after ?? 0)); m.readTo = m.log.at(-1)?.id ?? 0; return r;
+      }
+      case 'send_message': {
+        this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match');
+        const g = { id: ++this.n, mine: true, body: a.p_body.trim(), at: new Date().toISOString() }; m.log.push(g);
+        const p = people.find((x) => x.id === m.user_id)!, next = p.replies[m.log.filter((x) => !x.mine).length];
+        if (next) setTimeout(() => m.log.push({ id: ++this.n, mine: false, body: next, at: new Date().toISOString() }), 1800);
+        return g;
+      }
+      case 'city_messages': this.city(); return this.room.filter((g) => g.id > (a.p_after ?? 0) && !this.blocked.has(g.user_id));
+      case 'send_city_message': {
+        this.city(); const body = a.p_body.trim().replace(/\s+/g, ' ');
+        if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|info|app|xyz|link|site|online|shop|club|vip)\b)/i.test(body) || /(\d[\s().+/-]*){10,}/.test(body)) fail('no_contact');
+        if (this.room.some((g) => g.mine && g.body.toLocaleLowerCase('tr') === body.toLocaleLowerCase('tr'))) fail('duplicate');
+        const g = { id: ++this.n, user_id: 'me', name: this.profile.name, age: this.profile.age, photo: this.profile.photos[0] ?? null, mine: true, body, at: new Date().toISOString() };
+        this.room.push(g);
+        if (this.room.filter((x) => x.mine).length === 1) setTimeout(() => this.room.push(this.say(++this.n, 'p1', 'Selam, hoş geldin! Köşe Kahve’den yazıyorum.')), 2500);
+        return g;
+      }
+      case 'delete_city_message': this.room = this.room.filter((g) => g.id !== a.p_id); return null;
+      case 'unmatch': this.matches = this.matches.filter((m) => m.id !== a.p_match); return null;
+      case 'block_user': this.blocked.add(a.p_user); this.matches = this.matches.filter((m) => m.user_id !== a.p_user); return null;
+      case 'unblock_user': this.blocked.delete(a.p_user); return null;
+      case 'blocked_users': return people.filter((p) => this.blocked.has(p.id)).map((p) => ({ id: p.id, name: p.name }));
+      case 'set_hide_checkins': this.hide = a.p_hide; return null;
+      case 'my_photo_paths': return [];
+      case 'delete_account': this.profile = null; this.checkin = null; return null;
+      case 'report': return null;
+      default: return fail('unknown');
+    }
+  }
+}

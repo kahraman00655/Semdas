@@ -1,0 +1,73 @@
+# Play Console formu
+
+Kurallar 25 Aralık 2026'da Google'ın yardım sayfalarından kontrol edildi.
+
+## Zorunlu ayarlar
+
+| Yer | Ne yapılacak |
+|---|---|
+| Uygulama içeriği > Hedef kitle | Yalnızca **18 yaş ve üzeri** |
+| Yaş kısıtlı içerik | **Restrict Minor Access** özelliğini aç. Beğeni ve eşleşme uygulamanın çekirdeğinde olduğu için Google bunu tanışma uygulaması sayar. |
+| Çocuk güvenliği standartları | `cocuk-guvenligi.html` sayfasının herkese açık adresi, uygulama içi bildirim beyanı, bir sorumlu kişi |
+| Gizlilik politikası | `gizlilik.html` adresi |
+| Veri güvenliği > Veri silme | `hesap-silme.html` adresi |
+| Hedef API | 36 (projede ayarlı) |
+| Kapalı test | 13 Kasım 2023'ten sonra açılmış kişisel hesaplarda en az 12 test kullanıcısı, kesintisiz 14 gün |
+
+## Uygulama erişimi (inceleme hesabı)
+
+Google'ın incelemecisi şehrin dışındadır; inceleme hesabı olmadan yalnızca kilit ekranını görür ve uygulama reddedilir.
+
+1. Supabase > Authentication > Users > Add user: `inceleme@alanadin.com`, güçlü bir şifre, "Auto confirm" açık.
+2. SQL Editor: `select private.make_reviewer('inceleme@alanadin.com');`
+3. Play Console > Uygulama erişimi alanına e-posta ve şifreyi, talimat olarak şunu yaz:
+
+> The app only works inside supported cities and checks GPS on the server. This review account is placed in a closed demo city from any location, so no special location is needed. Grant the location permission when asked. Discover: swipe or tap "Beğen" to like; every demo profile likes back, so a chat opens. Check-in: open "Köşe Kahve" and tap "Buraya check-in yap". City chat: Sohbetler > Demo Şehri sohbeti. Reporting and blocking: three-dot menu on any profile or chat; in the city chat use "Şikayet et" under a message or tap the sender's photo. Account deletion: Profil > Hesabımı sil. Demo people are fictional and visible only to this account.
+
+## Veri güvenliği yanıtları
+
+Aktarımda şifreli: evet. Kullanıcı silme isteyebilir: evet. Üçüncü tarafla paylaşım: hayır (Supabase hizmet sağlayıcıdır).
+
+| Veri | Toplanıyor | Amaç |
+|---|---|---|
+| Kesin ve yaklaşık konum | Evet, zorunlu | Uygulama işlevi, sahteciliği önleme |
+| Ad, e-posta, kullanıcı kimliği, doğum tarihi | Evet, zorunlu | Uygulama işlevi, hesap yönetimi |
+| Fotoğraflar | Evet, zorunlu | Uygulama işlevi |
+| Uygulama içi mesajlar (özel ve şehir sohbeti) | Evet | Uygulama işlevi, güvenlik |
+| Yorum, puan, check-in | Evet, isteğe bağlı | Uygulama işlevi |
+
+Arka plan konumu istenmez; ek konum beyanı gerekmez.
+
+## Mağaza metni
+
+**Ad (30):** Semtdaş: Check-in ve Tanışma
+
+**Kısa açıklama (80):** Bulunduğun mahalleye check-in yap, aynı yerdeki insanlarla tanış.
+
+**Uzun açıklama:**
+
+Semtdaş yalnızca bulunduğun şehirde çalışır. Karşına çıkan herkes gerçekten senin şehrinde.
+
+ORADAYSAN CHECK-IN YAP
+Mahallene ya da oturduğun mekâna check-in yap. Konumun o anda doğrulanır, uzaktan check-in yapılamaz. Check-in 3 saat sonra kendiliğinden biter.
+
+AYNI YERDEKİLERİ ÖNCE GÖR
+Aynı mekânda ya da aynı mahallede check-in yapanlar keşfette en önde çıkar.
+
+ŞEHİR SOHBETİ
+O an şehirde olan herkesin yazabildiği tek oda. Mesajlar 24 saat sonra silinir.
+
+KARŞILIKLI BEĞENİDE ÖZEL SOHBET
+İkiniz de beğenirse özel sohbet açılır. Eşleşmediğin kimse sana özelden yazamaz.
+
+MEKÂNLARI PUANLA
+Check-in yaparken 1-5 yıldız ver, en fazla 3 fotoğraf ve kısa bir yorum ekle.
+
+KONUMUN SENDE KALIR
+Tam konumun kimseye gösterilmez; yalnızca "aynı mahallede" ya da "2-5 km uzakta" gibi yaklaşık bilgi görünür. Uygulama kapalıyken konumun alınmaz. Check-in'lerini tek dokunuşla gizleyebilirsin.
+
+Her profil, mesaj, yorum ve fotoğraf şikayet edilebilir. 18 yaş ve üzeri içindir.
+
+## Görseller
+
+`simge-512.png`, `one-cikan-1024x500.png`, `ekran-1` ... `ekran-6` (1080x1920). Kişiler çizimdir, gerçek insan değildir.

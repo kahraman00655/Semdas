@@ -1,0 +1,391 @@
+// Sunucu kurallarının testi. Önce: tests/pg.sh   Sonra: bun test tests/
+import { SQL } from 'bun';
+import { beforeAll, expect, test } from 'bun:test';
+import { convert } from '../scripts/import-city.mjs';
+import { cityA, cityB } from './fixture.mjs';
+
+const root = new SQL('postgres://postgres@127.0.0.1:55432/semtdas', { max: 6 });
+type Loc = [number, number];
+const CAFE: Loc = [39.05, 30.05], PARK: Loc = [39.052, 30.1525], EAST: Loc = [39.15, 30.17], OTHER: Loc = [39.1, 30.3], NOWHERE: Loc = [36.0, 28.0];
+
+async function as(role: string, uid: string | null, q: string, args: any[] = []) {
+  return root.begin(async (tx) => {
+    await tx.unsafe(`select set_config('request.jwt.claims', $1, true)`, [uid ? JSON.stringify({ sub: uid }) : '']);
+    await tx.unsafe(`set local role ${role}`);
+    return (await tx.unsafe(q, args)) as any[];
+  });
+}
+const rpc = async (uid: string | null, fn: string, sig = '', args: any[] = []) =>
+  (await as('authenticated', uid, `select public.${fn}(${sig}) r`, args))[0].r;
+const code = async (p: Promise<any>) => p.then(() => 'OK', (e) => e.message as string);
+const sql = (q: string, a: any[] = []) => root.unsafe(q, a) as Promise<any[]>;
+
+const at = (l: Loc, acc = 15, mocked = false) => [l[0], l[1], acc, mocked];
+const ping = (u: string, l: Loc, acc = 15, mocked = false) => rpc(u, 'ping', '$1,$2,$3,$4', at(l, acc, mocked));
+const hood = (u: string, l: Loc) => rpc(u, 'check_in_neighborhood', '$1,$2,$3,$4', at(l));
+const venueIn = (u: string, v: string, l: Loc, rating: number | null = null, comment: string | null = null, photos = '{}') =>
+  rpc(u, 'check_in_venue', '$1,$2,$3,$4,$5,$6,$7,$8::text[]', [v, ...at(l), rating, comment, photos]);
+const swipe = (u: string, to: string, like: boolean) => rpc(u, 'swipe', '$1,$2', [to, like]);
+// Zamanı geri sar: hız kontrolüne takılmadan kişiyi "ışınlamak" için.
+const rest = (u: string) => sql(`update private.presence set updated_at = now() - interval '1 day' where user_id = $1`, [u]);
+
+let n = 0;
+async function user(name: string, loc?: Loc, birth = '1995-05-05') {
+  const id = (await sql(`insert into auth.users (email) values ($1) returning id`, [`u${++n}@test.local`]))[0].id as string;
+  await rpc(id, 'save_profile', '$1,$2,$3,$4::text[],$5', [name, birth, 'Kahve ve uzun yürüyüş.', `{${id}/profilfoto1.jpg}`, true]);
+  if (loc) await ping(id, loc);
+  return id;
+}
+let cafe: string, park: string, bar: string;
+
+beforeAll(async () => {
+  for (const c of [cityA, cityB]) {
+    const d = convert(c as any);
+    const id = (await as('service_role', null, `select public.admin_import_city($1::text::jsonb) r`, [JSON.stringify(d.city)]))[0].r;
+    await as('service_role', null, `select public.admin_import_neighborhoods($1, $2::text::jsonb)`, [id, JSON.stringify(d.neighborhoods)]);
+    await as('service_role', null, `select public.admin_import_venues($1, $2::text::jsonb)`, [id, JSON.stringify(d.venues)]);
+  }
+  const v = Object.fromEntries((await sql(`select name, id from private.venues`)).map((x) => [x.name, x.id]));
+  cafe = v['İnci Kahvesi']; park = v['Şehir Parkı']; bar = v['Arka Oda'];
+});
+
+test('şehir verisi: parçalı sınır birleşir, okul ve isimsiz yer alınmaz, kopuk mahalle atlanır', async () => {
+  const d = convert(cityA as any);
+  expect(d.city.rings.length).toBe(1);
+  expect(d.neighborhoods.map((x: any) => [x.name, x.district])).toEqual([['Batı Mahallesi', 'Merkez'], ['Doğu Mahallesi', 'Merkez']]);
+  expect(d.venues.map((x: any) => x.name)).toEqual(['İnci Kahvesi', 'Şehir Parkı', 'Arka Oda']);
+  // Aynı şehir ikinci kez yüklenince çoğalmaz.
+  await as('service_role', null, `select public.admin_import_city($1::text::jsonb)`, [JSON.stringify(d.city)]);
+  expect(Number((await sql(`select count(*) c from private.cities where name = 'Testşehir'`))[0].c)).toBe(1);
+});
+
+test('tablolar ve yönetim fonksiyonları dışarıya kapalı', async () => {
+  const u = await user('Kapı', CAFE);
+  expect(await code(as('authenticated', u, 'select * from private.presence'))).toContain('permission denied');
+  expect(await code(as('authenticated', u, `select private.locate(1,1,1,false)`))).toContain('permission denied');
+  expect(await code(as('authenticated', u, `select public.admin_import_city('{}')`))).toContain('permission denied');
+  expect(await code(as('anon', null, 'select public.me()'))).toContain('permission denied');
+  expect(await code(rpc(null, 'discover'))).toBe('not_signed_in');
+});
+
+test('profil: 18 yaş, fotoğraf, bio ve şart onayı zorunlu; doğum tarihi sonradan değişmez', async () => {
+  const id = (await sql(`insert into auth.users (email) values ('genc@test.local') returning id`))[0].id;
+  const save = (name: string, birth: string, bio: string, photos: string, terms = true) =>
+    code(rpc(id, 'save_profile', '$1,$2,$3,$4::text[],$5', [name, birth, bio, photos, terms]));
+  const ok = `{${id}/abcdefgh1.jpg}`;
+  const almost18 = (await sql(`select (current_date - interval '18 years' + interval '1 day')::date::text d`))[0].d;
+  const just18 = (await sql(`select (current_date - interval '18 years')::date::text d`))[0].d;
+  expect(await save('Ali', almost18, 'On harften uzun bio', ok)).toBe('underage');
+  expect(await save('Ali', just18, 'kısa', ok)).toBe('bad_bio');
+  expect(await save('Ali', just18, 'On harften uzun bio', '{}')).toBe('photo_required');
+  expect(await save('Ali', just18, 'On harften uzun bio', '{baskasi/abcdefgh1.jpg}')).toBe('bad_photo');
+  expect(await save('Ali', just18, 'On harften uzun bio', ok, false)).toBe('terms_required');
+  expect(await code(rpc(id, 'ping', '$1,$2,$3,$4', at(CAFE)))).toBe('no_profile');
+  expect(await save('Ali', just18, 'On harften uzun bio', ok)).toBe('OK');
+  expect(await save('Ali', '1980-01-01', 'On harften uzun bio 2', ok)).toBe('OK');
+  expect((await rpc(id, 'me')).profile.age).toBe(18);
+});
+
+test('şehir dışında her şey kilitli, ama hesap silme ve engelleme açık', async () => {
+  const u = await user('Gezgin'), v = await user('Yerli', CAFE);
+  expect(await code(rpc(u, 'discover'))).toBe('location_stale');
+  expect((await ping(u, NOWHERE)).in_city).toBe(false);
+  for (const f of ['discover', 'nearby_venues', 'matches']) expect(await code(rpc(u, f))).toBe('outside_city');
+  expect(await code(hood(u, NOWHERE))).toBe('outside_city');
+  expect(await code(venueIn(u, cafe, NOWHERE))).toBe('outside_city');
+  expect(await code(swipe(u, v, true))).toBe('outside_city');
+  expect(await code(rpc(u, 'block_user', '$1', [v]))).toBe('OK');
+  expect(await code(rpc(u, 'delete_account'))).toBe('OK');
+});
+
+test('konum 15 dakika sonra bayatlar', async () => {
+  const u = await user('Bayat', CAFE);
+  expect(await code(rpc(u, 'discover'))).toBe('OK');
+  await sql(`update private.presence set updated_at = now() - interval '16 minutes' where user_id = $1`, [u]);
+  expect(await code(rpc(u, 'discover'))).toBe('location_stale');
+});
+
+test('uzaktan mekân check-in engellenir, oradayken geçer', async () => {
+  const u = await user('Mekan', PARK);
+  expect(await code(venueIn(u, park, PARK, 5))).toBe('OK');
+  expect(await code(venueIn(u, cafe, PARK, 5))).toBe('not_at_venue');
+  await rest(u);
+  expect(await code(venueIn(u, cafe, [39.0509, 30.05], 5))).toBe('not_at_venue');  // 100 m ötede
+  expect(await code(venueIn(u, cafe, [39.0505, 30.05], 5))).toBe('OK');            // 55 m, alanın içinde
+  await rest(u);
+  expect(await code(venueIn(u, cafe, OTHER))).toBe('not_found');                   // başka şehirdeyken
+});
+
+test('mahalle check-in bulunduğun mahalleye yazılır', async () => {
+  const k = await user('Komşuİl', OTHER);
+  expect((await hood(k, OTHER)).checkin.name).toBe('Liman Mahallesi');  // sınır komşusu il önce yüklenmiş olsa da
+  const u = await user('Mahalle', CAFE);
+  expect((await hood(u, CAFE)).checkin.name).toBe('Batı Mahallesi');
+  await rest(u);
+  expect((await hood(u, EAST)).checkin.name).toBe('Doğu Mahallesi');
+});
+
+test('sahte GPS, düşük doğruluk, ışınlanma ve bozuk koordinat reddedilir', async () => {
+  const u = await user('Hileci', CAFE);
+  expect(await code(ping(u, CAFE, 15, true))).toBe('mock_location');
+  expect(await code(ping(u, CAFE, 900))).toBe('low_accuracy');
+  expect(await code(ping(u, EAST))).toBe('impossible_speed');
+  expect(await code(hood(u, EAST))).toBe('impossible_speed');
+  expect(await code(ping(u, [NaN, 30]))).toBe('bad_location');
+  expect(await code(ping(u, [200, 30]))).toBe('bad_location');
+  expect((await ping(u, CAFE)).neighborhood).toBe('Batı Mahallesi');
+});
+
+test('check-in 3 saatte biter; yeni check-in eskisini, şehirden çıkmak hepsini bitirir', async () => {
+  const u = await user('Süre', CAFE);
+  const c = (await venueIn(u, cafe, CAFE)).checkin;
+  expect(Math.round((+new Date(c.expires_at) - Date.now()) / 60000)).toBe(180);
+  await hood(u, CAFE);
+  expect(Number((await sql(`select count(*) c from private.checkins where user_id=$1 and expires_at > now()`, [u]))[0].c)).toBe(1);
+  await sql(`update private.checkins set expires_at = now() - interval '1 second' where user_id = $1`, [u]);
+  expect((await rpc(u, 'me')).checkin).toBe(null);
+  await hood(u, CAFE); await rest(u); await ping(u, OTHER);
+  expect((await rpc(u, 'me')).checkin).toBe(null);
+});
+
+test('puan 1-5, en fazla 3 fotoğraf, ortalama kişi başı son puandan', async () => {
+  const a = await user('PuanA', PARK), b = await user('PuanB', PARK);
+  await sql(`delete from private.checkins`);
+  expect(await code(venueIn(a, park, PARK, 6))).toBe('bad_rating');
+  expect(await code(venueIn(a, park, PARK, 5, 'x'.repeat(281)))).toBe('bad_comment');
+  const ph = (k: number) => `{${Array.from({ length: k }, (_, i) => `${a}/mekanfoto${i}.jpg`).join(',')}}`;
+  expect(await code(venueIn(a, park, PARK, 5, null, ph(4)))).toBe('too_many_photos');
+  await venueIn(a, park, PARK, 1); await venueIn(a, park, PARK, 5, 'Gölgesi bol.', ph(3)); await venueIn(b, park, PARK, 4);
+  const v = await rpc(b, 'venue', '$1', [park]);
+  expect([Number(v.rating), v.rating_count, v.photos.length, v.active_count]).toEqual([4.5, 2, 3, 2]);
+});
+
+test('mekânda şu an kimlerin olduğunu yalnızca oradakiler görür; gizleyen hiç görünmez', async () => {
+  const a = await user('Orada', CAFE), b = await user('Uzakta', PARK);
+  await venueIn(a, cafe, CAFE, 5, 'Sessiz.');
+  const names = async (u: string) => (await rpc(u, 'venue', '$1', [cafe])).checkins.map((c: any) => c.name);
+  expect(await names(b)).not.toContain('Orada');
+  await rest(b); await venueIn(b, cafe, CAFE);
+  expect(await names(b)).toContain('Orada');
+  await rpc(a, 'set_hide_checkins', '$1', [true]);
+  expect(await names(b)).not.toContain('Orada');
+  await rpc(a, 'set_hide_checkins', '$1', [false]);
+  await rpc(a, 'check_out');
+  await rest(b); await ping(b, PARK); await rpc(b, 'check_out');
+  expect(await names(b)).toContain('Orada');           // geçmiş ziyaret görünür
+});
+
+test('keşfet: aynı mekân, sonra aynı mahalle, sonra diğerleri; koordinat ve doğum tarihi sızmaz', async () => {
+  await sql(`delete from auth.users where email like 'u%'`);
+  const me = await user('Ben', CAFE), far = await user('Uzak', EAST), hoodie = await user('Komşu', [39.052, 30.053]),
+    same = await user('Masada', CAFE), other = await user('Başka', OTHER);
+  await venueIn(me, cafe, CAFE); await venueIn(same, cafe, CAFE); await hood(hoodie, [39.052, 30.053]);
+  const cards = await rpc(me, 'discover');
+  expect(cards.map((c: any) => [c.name, c.proximity])).toEqual([['Masada', 'Aynı mekânda'], ['Komşu', 'Aynı mahallede'], ['Uzak', '10 km\'den uzak']]);
+  const raw = JSON.stringify([cards, await rpc(me, 'venue', '$1', [cafe]), await rpc(me, 'matches')]);
+  for (const leak of ['"lat"', '"lon"', 'birth', '1995', '39.', '30.0']) expect(raw).not.toContain(leak);
+  await swipe(me, far, false);
+  expect((await rpc(me, 'discover')).length).toBe(2);
+  expect(await code(swipe(me, other, true))).toBe('not_found');  // başka şehirdeki kişi beğenilemez
+});
+
+test('mesafe, hedefin gerçek yerinden değil kareye yuvarlanmış yerinden hesaplanır', async () => {
+  const me = await user('Ölçer', [39.1, 30.1]);
+  const label = async (l: Loc) => {
+    const o = await user('Hedef', l); const c = (await rpc(me, 'discover')).find((x: any) => x.id === o);
+    await sql(`delete from auth.users where id = $1`, [o]); return c.proximity;
+  };
+  expect(await label([39.0501, 30.0501])).toBe(await label([39.0599, 30.0620]));  // aynı karede iki uç nokta
+});
+
+test('beğeni tek taraflı; karşılıklı olunca sohbet açılır, öncesinde mesaj atılamaz', async () => {
+  const a = await user('Ayla', CAFE), b = await user('Bora', CAFE), c = await user('Casus', CAFE);
+  expect((await swipe(a, b, true)).matched).toBe(false);
+  expect(await rpc(b, 'matches')).toEqual([]);
+  const m = await swipe(b, a, true);
+  expect(m.matched).toBe(true);
+  const send = (u: string, body: string) => rpc(u, 'send_message', '$1,$2', [m.match_id, body]);
+  await send(a, '  Selam!  ');
+  expect((await rpc(b, 'matches'))[0]).toMatchObject({ name: 'Ayla', unread: 1, last: { body: 'Selam!', mine: false } });
+  expect((await rpc(b, 'messages', '$1', [m.match_id])).map((x: any) => x.body)).toEqual(['Selam!']);
+  expect((await rpc(b, 'matches'))[0].unread).toBe(0);
+  expect(await code(send(c, 'ben de buradayım'))).toBe('no_match');
+  expect(await code(rpc(c, 'messages', '$1', [m.match_id]))).toBe('no_match');
+  expect(await code(send(a, '   '))).toBe('bad_message');
+  expect(await code(send(a, 'x'.repeat(1001)))).toBe('bad_message');
+});
+
+test('aynı anda karşılıklı beğeni tam bir eşleşme üretir', async () => {
+  for (let i = 0; i < 8; i++) {
+    const a = await user('Es', CAFE), b = await user('Zaman', CAFE);
+    const r = await Promise.all([swipe(a, b, true), swipe(b, a, true)]);
+    expect(r.filter((x) => x.matched).length).toBe(1);
+  }
+});
+
+test('engelleme iki tarafı da ayırır, sohbeti kapatır', async () => {
+  const a = await user('Engel', CAFE), b = await user('Olay', CAFE);
+  await swipe(a, b, true); const m = (await swipe(b, a, true)).match_id;
+  await rpc(a, 'block_user', '$1', [b]);
+  expect(await rpc(b, 'matches')).toEqual([]);
+  expect(await code(rpc(b, 'send_message', '$1,$2', [m, 'hey']))).toBe('no_match');
+  expect((await rpc(b, 'discover')).map((x: any) => x.id)).not.toContain(a);
+  expect(await code(swipe(b, a, true))).toBe('not_found');
+  expect((await rpc(a, 'blocked_users')).length).toBe(1);
+  expect((await rpc(b, 'blocked_users')).length).toBe(0);
+});
+
+test('şikayet: kendi sohbeti dışındaki mesaj şikayet edilemez, 3 şikayette içerik gizlenir', async () => {
+  const a = await user('Yazar', CAFE), others = [await user('S1', CAFE), await user('S2', CAFE), await user('S3', CAFE)];
+  await swipe(a, others[0], true); const m = (await swipe(others[0], a, true)).match_id;
+  const g = await rpc(a, 'send_message', '$1,$2', [m, 'kötü söz']);
+  const rep = (u: string, k: string, t: string, why = 'taciz') => code(rpc(u, 'report', '$1,$2,$3', [k, t, why]));
+  expect(await rep(others[1], 'message', String(g.id))).toBe('not_found');
+  expect(await rep(others[0], 'message', String(g.id))).toBe('OK');
+  expect(await rep(others[0], 'user', 'bozuk-id')).toBe('not_found');
+  expect(await rep(others[0], 'user', a, 'sebepsiz')).toBe('bad_reason');
+  const cid = (await venueIn(a, cafe, CAFE, 1, 'Uygunsuz yorum')).checkin.id;
+  for (const [i, u] of others.entries()) {
+    await venueIn(u, cafe, CAFE);
+    const seen = (await rpc(u, 'venue', '$1', [cafe])).checkins.find((c: any) => c.id === cid).comment;
+    expect(seen).toBe('Uygunsuz yorum');
+    await rep(u, 'comment', cid); await rep(u, 'comment', cid);
+  }
+  expect((await rpc(others[0], 'venue', '$1', [cafe])).checkins.find((c: any) => c.id === cid).comment).toBe(null);
+});
+
+test('moderasyon: yetkisiz giremez; kapatılan hesap her yerden kalkar ve aynı e-postayla dönemez', async () => {
+  const mod = await user('Mod', CAFE), bad = await user('Kötü', CAFE), v = await user('Mağdur', CAFE);
+  expect(await code(rpc(mod, 'mod_queue'))).toBe('forbidden');
+  await sql(`insert into private.moderators values ($1)`, [mod]);
+  await rpc(v, 'report', '$1,$2,$3,$4', ['user', bad, 'yas', 'yaşı küçük görünüyor']);
+  const q = await rpc(mod, 'mod_queue');
+  expect(q[0]).toMatchObject({ reason: 'yas', target_name: 'Kötü' });
+  expect(await rpc(mod, 'mod_resolve', '$1,$2', [q[0].id, 'ban'])).toEqual([`${bad}/profilfoto1.jpg`]);
+  expect(await code(rpc(bad, 'discover'))).toBe('banned');
+  expect((await rpc(bad, 'me')).banned).toBe(true);
+  expect((await rpc(v, 'discover')).map((x: any) => x.id)).not.toContain(bad);
+  const mail = (await sql(`select email from auth.users where id=$1`, [bad]))[0].email;
+  await rpc(bad, 'delete_account');
+  const again = (await sql(`insert into auth.users (email) values ($1) returning id`, [mail.toUpperCase()]))[0].id;
+  expect(await code(rpc(again, 'save_profile', '$1,$2,$3,$4::text[],$5', ['Kötü', '1990-01-01', 'Yeniden geldim ben', `{${again}/profilfoto1.jpg}`, true]))).toBe('banned');
+});
+
+test('hesap silinince kişiye bağlı her satır silinir', async () => {
+  const a = await user('Silinen', CAFE), b = await user('Kalan', CAFE);
+  await venueIn(a, cafe, CAFE, 3, 'Hoşça kal.', `{${a}/mekanfoto9.jpg}`);
+  await swipe(a, b, true); const m = (await swipe(b, a, true)).match_id; await rpc(a, 'send_message', '$1,$2', [m, 'son']);
+  expect((await rpc(a, 'my_photo_paths')).length).toBe(2);
+  await rpc(a, 'delete_account');
+  for (const [t, c] of [['profiles', 'id'], ['presence', 'user_id'], ['checkins', 'user_id'], ['swipes', 'from_id'], ['messages', 'sender'], ['profile_photos', 'user_id']])
+    expect(Number((await sql(`select count(*) c from private.${t} where ${c} = $1`, [a]))[0].c)).toBe(0);
+  expect(await rpc(b, 'matches')).toEqual([]);
+});
+
+test('mekân ekleme: yalnızca bulunduğun yere, aynı isim yakında varsa çoğalmaz, günde 5', async () => {
+  const u = await user('Ekleyen', EAST);
+  const add = (name: string, cat = 'kafe') => rpc(u, 'add_venue', '$1,$2,$3,$4,$5,$6', [name, cat, ...at(EAST)]);
+  const v = await add('Yeni Kahve');
+  expect([v.here, v.neighborhood]).toEqual([true, 'Doğu Mahallesi']);
+  expect((await add('yeni  kahve')).id).toBe(v.id);
+  expect(await code(add('Okul', 'okul'))).toBe('bad_category');
+  for (let i = 0; i < 4; i++) await add('Mekân ' + i);
+  expect(await code(add('Fazla'))).toBe('rate_limit');
+  expect((await rpc(u, 'search_venues', '$1', ['YENİ'])).map((x: any) => x.name)).toEqual(['Yeni Kahve']);
+  expect(await rpc(u, 'search_venues', '$1', ['%%%'])).toEqual([]);
+});
+
+test('Google inceleme hesabı dünyanın her yerinden yalnızca demo şehrini görür', async () => {
+  const real = await user('Gerçek', CAFE);
+  const r = (await sql(`insert into auth.users (email) values ('inceleme@test.local') returning id`))[0].id;
+  await sql(`select private.make_reviewer('inceleme@test.local')`);
+  expect(await ping(r, [37.42, -122.08], 5000, true)).toMatchObject({ in_city: true, city: 'Demo Şehri', neighborhood: 'Çınaraltı' });
+  const cards = await rpc(r, 'discover');
+  expect(cards.length).toBe(6);
+  expect((await rpc(real, 'discover')).map((x: any) => x.name)).not.toContain('Defne');
+  expect((await swipe(r, cards[0].id, true)).matched).toBe(true);
+  const nv = await rpc(r, 'nearby_venues');
+  expect((await venueIn(r, nv[0].id, [37.42, -122.08], 5)).checkin.name).toBe(nv[0].name);
+});
+
+test('fotoğraf deposu: herkes yalnızca kendi klasörüne yazar ve siler', async () => {
+  const a = await user('Dosya', CAFE), b = await user('Yabancı', CAFE);
+  const put = (u: string, name: string) => code(as('authenticated', u, `insert into storage.objects (bucket_id, name) values ('photos', $1)`, [name]));
+  expect(await put(a, `${a}/x.jpg`)).toBe('OK');
+  expect(await put(b, `${a}/y.jpg`)).toContain('row-level security');
+  await as('authenticated', b, `delete from storage.objects where name = $1`, [`${a}/x.jpg`]);
+  expect((await sql(`select 1 from storage.objects where name = $1`, [`${a}/x.jpg`])).length).toBe(1);
+});
+
+test('şehir sohbeti: yalnızca aynı şehirdekiler görür ve yazar; şehirden çıkınca kapanır', async () => {
+  const a = await user('OdaA', CAFE), b = await user('OdaB', EAST), other = await user('OdaBaşka', OTHER), out = await user('OdaDış');
+  const say = (u: string, t: string) => rpc(u, 'send_city_message', '$1', [t]);
+  const read = async (u: string) => (await rpc(u, 'city_messages')).map((g: any) => g.body);
+  const g = await say(a, '  Merhaba   şehir  ');
+  expect(g).toMatchObject({ body: 'Merhaba şehir', mine: true, name: 'OdaA', age: 31 });
+  expect(await read(b)).toEqual(['Merhaba şehir']);
+  expect(await read(other)).toEqual([]);
+  await ping(out, NOWHERE);
+  expect([await code(read(out)), await code(say(out, 'selam'))]).toEqual(['outside_city', 'outside_city']);
+  await rest(b); await ping(b, OTHER);
+  expect(await read(b)).toEqual([]);
+  expect(JSON.stringify(await rpc(a, 'city_messages'))).not.toMatch(/"lat"|"lon"|birth|1995/);
+  expect(await code(rpc(other, 'report', '$1,$2,$3', ['city_message', String(g.id), 'spam']))).toBe('not_found');  // başka şehrin mesajı
+  expect((await rpc(a, 'city_messages', '$1', [g.id])).length).toBe(0);
+});
+
+test('şehir sohbeti: bağlantı, telefon, IBAN, tekrar ve hız sınırı; normal cümleler geçer', async () => {
+  const u = await user('Yazan', CAFE), say = (t: string) => code(rpc(u, 'send_city_message', '$1', [t]));
+  const slow = () => sql(`update private.city_messages set created_at = created_at - interval '2 minutes' where sender = $1`, [u]);
+  for (const t of ['bak https://x.y', 'www.site', 'kazan.com gel', 'KAZAN.COM', 't.me/abc', 'wa.me/90', 'ara 0532 123 45 67', '+90 (532) 123-45-67', 'TR12 0006 1005 1978 6457 8413 26'])
+    expect([t, await say(t)]).toEqual([t, 'no_contact']);
+  for (const t of ['Saat 20.30, bilet 250 TL.', 'Tamam.Geliyorum', '12 numara, 3. kat', 'Yağmur var mı? 05.12.2026 idi']) expect([t, await say(t)]).toEqual([t, 'OK']);
+  expect(await say('tamam.geliyorum')).toBe('duplicate');
+  expect(await say('   ')).toBe('bad_city_message');
+  expect(await say('x'.repeat(301))).toBe('bad_city_message');
+  await say('beş'); await say('altı');
+  expect(await say('yedi')).toBe('rate_limit');
+  await slow();
+  expect(await say('yedi')).toBe('OK');
+  await slow();
+  const many = await Promise.all(Array.from({ length: 10 }, (_, i) => say('aynı anda ' + i)));
+  expect(many.filter((x) => x === 'OK').length).toBe(6);
+});
+
+test('şehir sohbeti: engel, silme, 24 saat, şikayet ve hesap kapatma', async () => {
+  const a = await user('SesA', CAFE), others = [await user('SesB', CAFE), await user('SesC', CAFE), await user('SesD', CAFE)], mod = await user('SesMod', CAFE);
+  const say = (u: string, t: string) => rpc(u, 'send_city_message', '$1', [t]);
+  const read = async (u: string) => (await rpc(u, 'city_messages')).map((g: any) => g.body);
+  const g1 = await say(a, 'birinci mesajım'); await say(a, 'ikinci mesajım');
+  await rpc(others[0], 'delete_city_message', '$1', [g1.id]);
+  expect(await read(others[0])).toContain('birinci mesajım');          // başkasınınkini silemez
+  await rpc(a, 'delete_city_message', '$1', [g1.id]);
+  expect(await read(others[0])).not.toContain('birinci mesajım');
+  await rpc(others[0], 'block_user', '$1', [a]);
+  expect(await read(others[0])).not.toContain('ikinci mesajım');
+  await rpc(others[0], 'unblock_user', '$1', [a]);
+  const bad = await say(a, 'uygunsuz söz');
+  expect(await code(rpc(a, 'report', '$1,$2,$3', ['city_message', String(bad.id), 'taciz']))).toBe('not_found');  // kendini şikayet edemez
+  for (const u of others) { expect(await read(u)).toContain('uygunsuz söz'); await rpc(u, 'report', '$1,$2,$3', ['city_message', String(bad.id), 'taciz']); }
+  expect(await read(others[0])).not.toContain('uygunsuz söz');
+  await sql(`insert into private.moderators values ($1)`, [mod]);
+  const item = (await rpc(mod, 'mod_queue')).find((r: any) => r.kind === 'city_message');
+  expect(item).toMatchObject({ evidence: { body: 'uygunsuz söz' }, same_target: 3, target_name: 'SesA' });
+  await rpc(mod, 'mod_resolve', '$1,$2', [item.id, 'dismiss']);
+  expect(await read(others[0])).toContain('uygunsuz söz');
+  await rpc(others[0], 'report', '$1,$2,$3', ['city_message', String(bad.id), 'taciz']);
+  await rpc(mod, 'mod_resolve', '$1,$2', [(await rpc(mod, 'mod_queue')).find((r: any) => r.kind === 'city_message').id, 'ban']);
+  expect((await read(others[0])).filter((t: string) => /mesajım|uygunsuz/.test(t))).toEqual([]);
+  const old = await say(others[1], 'dünkü mesaj');
+  await sql(`update private.city_messages set created_at = now() - interval '25 hours' where id = $1`, [old.id]);
+  expect(await read(others[0])).not.toContain('dünkü mesaj');
+  await say(others[2], 'yeni mesaj');
+  expect((await sql(`select 1 from private.city_messages where id = $1`, [old.id])).length).toBe(0);
+  expect(Number((await sql(`select count(*) c from private.city_messages g join private.cities c on c.id = g.city_id where c.is_demo`))[0].c)).toBe(3);
+});
+
+test('inceleme hesabı yalnızca demo şehrinin sohbetini görür', async () => {
+  const r = (await sql(`select id from auth.users where email = 'inceleme@test.local'`))[0].id;
+  await ping(r, [37.42, -122.08]);
+  expect((await rpc(r, 'city_messages')).map((g: any) => g.name)).toEqual(['Selin', 'Emre', 'Zeynep']);
+});

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mavi">#14327F</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mavi</item>
+        <item name="android:colorPrimary">@color/mavi</item>
+    </style>
+</resources>

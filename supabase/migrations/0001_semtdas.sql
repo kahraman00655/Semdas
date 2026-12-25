@@ -1,0 +1,823 @@
+-- Semtdaş: veritabanı şeması ve tüm iş kuralları.
+-- Tablolar "private" şemasında durur, API'den doğrudan okunamaz.
+-- Uygulama yalnızca aşağıdaki public.* fonksiyonlarını çağırabilir.
+-- Kimsenin koordinatı hiçbir fonksiyondan dışarı çıkmaz.
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+-- ───────────────────────── Tablolar ─────────────────────────
+
+create table private.cities (
+  id          bigint generated always as identity primary key,
+  name        text not null,
+  osm_id      bigint unique,
+  center_lat  float8 not null,
+  center_lon  float8 not null,
+  is_demo     boolean not null default false,
+  active      boolean not null default true
+);
+
+create table private.neighborhoods (
+  id        bigint generated always as identity primary key,
+  city_id   bigint not null references private.cities on delete cascade,
+  name      text not null,
+  district  text,
+  osm_id    bigint unique
+);
+create index on private.neighborhoods (city_id);
+
+-- Bir alanın birden fazla parçası olabilir (adalar, ayrık bölgeler).
+create table private.rings (
+  id               bigint generated always as identity primary key,
+  city_id          bigint references private.cities on delete cascade,
+  neighborhood_id  bigint references private.neighborhoods on delete cascade,
+  ring             polygon not null,                       -- (lon, lat) noktaları
+  bbox             box generated always as (box(ring)) stored,
+  check (num_nonnulls(city_id, neighborhood_id) = 1)
+);
+create index rings_bbox on private.rings using gist (bbox);
+
+create table private.profiles (
+  id            uuid primary key references auth.users on delete cascade,
+  name          text not null check (char_length(name) between 2 and 30),
+  birth_date    date not null,
+  bio           text not null check (char_length(bio) between 10 and 300),
+  hide_checkins boolean not null default false,
+  terms_at      timestamptz not null default now(),
+  banned_at     timestamptz,
+  created_at    timestamptz not null default now()
+);
+
+create table private.profile_photos (
+  id        bigint generated always as identity primary key,
+  user_id   uuid not null references private.profiles on delete cascade,
+  path      text not null unique,
+  position  int not null,
+  hidden    boolean not null default false
+);
+create index on private.profile_photos (user_id, position);
+
+create table private.presence (
+  user_id          uuid primary key references private.profiles on delete cascade,
+  city_id          bigint references private.cities on delete set null,
+  neighborhood_id  bigint references private.neighborhoods on delete set null,
+  lat              float8 not null,
+  lon              float8 not null,
+  updated_at       timestamptz not null default now()
+);
+create index on private.presence (city_id, updated_at desc);
+
+create table private.venues (
+  id               uuid primary key default gen_random_uuid(),
+  city_id          bigint not null references private.cities on delete cascade,
+  neighborhood_id  bigint references private.neighborhoods on delete set null,
+  name             text not null check (char_length(name) between 2 and 80),
+  category         text not null,
+  lat              float8 not null,
+  lon              float8 not null,
+  radius_m         int not null default 80 check (radius_m between 30 and 600),
+  osm_key          text unique,
+  created_by       uuid references private.profiles on delete set null,
+  hidden           boolean not null default false,
+  created_at       timestamptz not null default now()
+);
+create index on private.venues (city_id, lat, lon);
+
+create table private.checkins (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references private.profiles on delete cascade,
+  city_id          bigint not null references private.cities on delete cascade,
+  neighborhood_id  bigint references private.neighborhoods on delete cascade,
+  venue_id         uuid references private.venues on delete cascade,
+  rating           int check (rating between 1 and 5),
+  comment          text check (char_length(comment) <= 280),
+  comment_hidden   boolean not null default false,
+  created_at       timestamptz not null default now(),
+  expires_at       timestamptz not null default now() + interval '3 hours',
+  check (venue_id is not null or neighborhood_id is not null),
+  check (venue_id is not null or (rating is null and comment is null))
+);
+create index on private.checkins (user_id, expires_at desc);
+create index on private.checkins (venue_id, created_at desc);
+create index on private.checkins (neighborhood_id, expires_at desc);
+
+create table private.venue_photos (
+  id          bigint generated always as identity primary key,
+  checkin_id  uuid not null references private.checkins on delete cascade,
+  path        text not null unique,
+  hidden      boolean not null default false
+);
+create index on private.venue_photos (checkin_id);
+
+create table private.swipes (
+  from_id     uuid not null references private.profiles on delete cascade,
+  to_id       uuid not null references private.profiles on delete cascade,
+  liked       boolean not null,
+  created_at  timestamptz not null default now(),
+  primary key (from_id, to_id),
+  check (from_id <> to_id)
+);
+create index on private.swipes (to_id, from_id) where liked;
+
+create table private.matches (
+  id          uuid primary key default gen_random_uuid(),
+  a           uuid not null references private.profiles on delete cascade,
+  b           uuid not null references private.profiles on delete cascade,
+  a_read      bigint not null default 0,
+  b_read      bigint not null default 0,
+  created_at  timestamptz not null default now(),
+  ended_at    timestamptz,
+  unique (a, b),
+  check (a < b)
+);
+create index on private.matches (b);
+
+create table private.messages (
+  id          bigint generated always as identity primary key,
+  match_id    uuid not null references private.matches on delete cascade,
+  sender      uuid not null references private.profiles on delete cascade,
+  body        text not null check (char_length(body) between 1 and 1000),
+  hidden      boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index on private.messages (match_id, id desc);
+create index on private.messages (sender, created_at desc);
+
+create table private.blocks (
+  blocker     uuid not null references private.profiles on delete cascade,
+  blocked     uuid not null references private.profiles on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (blocker, blocked)
+);
+create index on private.blocks (blocked);
+
+create table private.reports (
+  id           bigint generated always as identity primary key,
+  reporter     uuid references private.profiles on delete set null,
+  kind         text not null check (kind in ('user','venue','venue_photo','comment','message')),
+  target_id    text not null,
+  target_user  uuid references private.profiles on delete set null,
+  reason       text not null,
+  details      text check (char_length(details) <= 500),
+  evidence     jsonb,                       -- şikayet anındaki içerik
+  status       text not null default 'open' check (status in ('open','dismissed','removed','banned')),
+  resolved_by  uuid,
+  resolved_at  timestamptz,
+  created_at   timestamptz not null default now()
+);
+create index on private.reports (status, created_at);
+create unique index reports_once on private.reports (reporter, kind, target_id) where status = 'open';
+
+create table private.moderators (user_id uuid primary key references auth.users on delete cascade);
+
+-- Google Play incelemecisi şehir dışında olduğu için uygulamaya giremez.
+-- Bu tablodaki hesaplar yalnızca "demo" şehrini görür; gerçek kullanıcıları göremez.
+create table private.reviewers (
+  user_id  uuid primary key references auth.users on delete cascade,
+  city_id  bigint not null references private.cities on delete cascade
+);
+
+-- Kapatılan hesapla yeniden kayıt olunmasın diye e-postanın özeti saklanır.
+create table private.banned_emails (email_hash text primary key, created_at timestamptz not null default now());
+
+-- ───────────────────────── Yardımcılar ─────────────────────────
+
+create function private.fail(code text) returns void language plpgsql as
+$$ begin raise exception using errcode = 'P0001', message = code; end $$;
+
+create function private.distance_m(lat1 float8, lon1 float8, lat2 float8, lon2 float8)
+returns float8 language sql immutable parallel safe as
+$$ select 12742000 * asin(least(1, sqrt(
+     sin(radians(lat2 - lat1) / 2) ^ 2 +
+     cos(radians(lat1)) * cos(radians(lat2)) * sin(radians(lon2 - lon1) / 2) ^ 2))) $$;
+
+create function private.email_hash(mail text) returns text language sql immutable as
+$$ select encode(sha256(convert_to(lower(mail), 'UTF8')), 'hex') $$;
+
+create function private.age(birth date) returns int language sql stable as
+$$ select extract(year from age(current_date, birth))::int $$;
+
+create function private.city_at(p_lat float8, p_lon float8) returns bigint language sql stable as
+$$ select r.city_id from private.rings r join private.cities c on c.id = r.city_id
+    where c.active and r.bbox @> box(point(p_lon, p_lat), point(p_lon, p_lat))
+      and r.ring @> point(p_lon, p_lat) limit 1 $$;
+
+create function private.neighborhood_at(p_city bigint, p_lat float8, p_lon float8) returns bigint language sql stable as
+$$ select n.id from private.rings r join private.neighborhoods n on n.id = r.neighborhood_id
+    where n.city_id = p_city and r.bbox @> box(point(p_lon, p_lat), point(p_lon, p_lat))
+      and r.ring @> point(p_lon, p_lat) order by area(r.bbox) limit 1 $$;
+
+-- Giriş yapmış, profili tamam, kapatılmamış kullanıcı.
+create function private.require_user() returns uuid language plpgsql stable as
+$$ declare u uuid := auth.uid(); b timestamptz; begin
+     if u is null then perform private.fail('not_signed_in'); end if;
+     select banned_at into b from private.profiles where id = u;
+     if not found then perform private.fail('no_profile'); end if;
+     if b is not null then perform private.fail('banned'); end if;
+     return u;
+   end $$;
+
+-- Son 15 dakikada desteklenen bir şehirde görülmüş olmak zorunlu.
+create function private.require_city() returns private.presence language plpgsql stable as
+$$ declare u uuid := private.require_user(); p private.presence; begin
+     select * into p from private.presence where user_id = u;
+     if not found or p.updated_at < now() - interval '15 minutes' then perform private.fail('location_stale'); end if;
+     if p.city_id is null then perform private.fail('outside_city'); end if;
+     return p;
+   end $$;
+
+create function private.is_blocked(x uuid, y uuid) returns boolean language sql stable as
+$$ select exists (select 1 from private.blocks where (blocker = x and blocked = y) or (blocker = y and blocked = x)) $$;
+
+-- Konumu doğrular ve kaydeder. Tüm konum kararları bu fonksiyondan geçer.
+create function private.locate(p_lat float8, p_lon float8, p_accuracy float8, p_mocked boolean)
+returns private.presence language plpgsql as
+$$ declare
+     u uuid := private.require_user();
+     prev private.presence; cur private.presence;
+     d float8; secs float8; demo private.cities; demo_city bigint;
+   begin
+     select city_id into demo_city from private.reviewers where user_id = u;
+     if demo_city is not null then
+       select * into demo from private.cities where id = demo_city;
+       p_lat := demo.center_lat; p_lon := demo.center_lon; p_accuracy := 10; p_mocked := false;
+     end if;
+
+     if p_lat is null or p_lon is null or p_lat not between -90 and 90 or p_lon not between -180 and 180
+        or p_lat = 'NaN' or p_lon = 'NaN' then perform private.fail('bad_location'); end if;
+     if p_mocked then perform private.fail('mock_location'); end if;
+     if p_accuracy is null or p_accuracy < 0 or p_accuracy > 150 then perform private.fail('low_accuracy'); end if;
+
+     -- Aynı hesabın eşzamanlı iki isteği hız kontrolünü atlatamasın.
+     select * into prev from private.presence where user_id = u for update;
+     if found and demo_city is null then
+       d := private.distance_m(prev.lat, prev.lon, p_lat, p_lon);
+       secs := greatest(1, extract(epoch from now() - prev.updated_at));
+       -- 2 km üstü sıçramalar: karada 250 km/s, uçuş mesafesinde 900 km/s üstü inandırıcı değil.
+       if d > 2000 and d / secs > (case when d > 100000 then 250 else 70 end) then
+         perform private.fail('impossible_speed');
+       end if;
+     end if;
+
+     cur.user_id := u; cur.lat := p_lat; cur.lon := p_lon; cur.updated_at := now();
+     cur.city_id := coalesce(demo_city, private.city_at(p_lat, p_lon));
+     cur.neighborhood_id := case when cur.city_id is null then null
+                                 else private.neighborhood_at(cur.city_id, p_lat, p_lon) end;
+     insert into private.presence values (cur.*)
+       on conflict (user_id) do update set city_id = excluded.city_id, neighborhood_id = excluded.neighborhood_id,
+         lat = excluded.lat, lon = excluded.lon, updated_at = excluded.updated_at;
+
+     -- Şehirden çıkan kişinin check-in'i hemen biter.
+     update private.checkins set expires_at = now()
+       where user_id = u and expires_at > now() and city_id is distinct from cur.city_id;
+     return cur;
+   end $$;
+
+create function private.photo_list(u uuid) returns jsonb language sql stable as
+$$ select coalesce(jsonb_agg(path order by position), '[]') from private.profile_photos where user_id = u and not hidden $$;
+
+create function private.active_checkin(u uuid) returns private.checkins language sql stable as
+$$ select * from private.checkins where user_id = u and expires_at > now() order by created_at desc limit 1 $$;
+
+-- İki kişi arasındaki yakınlık. Mesafe, karşı tarafın yaklaşık 1 km'lik kareye
+-- yuvarlanmış konumundan hesaplanır ve aralık olarak verilir; böylece konum
+-- değiştirip mesafe okuyarak (üçgenleme) kimsenin yeri bulunamaz.
+create function private.proximity(me private.presence, mine private.checkins, other uuid)
+returns jsonb language plpgsql stable as
+$$ declare o private.presence; c private.checkins; hidden boolean; km float8; begin
+     select * into o from private.presence where user_id = other;
+     select hide_checkins into hidden from private.profiles where id = other;
+     select * into c from private.active_checkin(other);
+     if c.id is not null and mine.id is not null and not hidden then
+       if c.venue_id = mine.venue_id then
+         return jsonb_build_object('rank', 0, 'label', 'Aynı mekânda');
+       elsif c.neighborhood_id = mine.neighborhood_id then
+         return jsonb_build_object('rank', 1, 'label', 'Aynı mahallede');
+       end if;
+     end if;
+     km := private.distance_m(me.lat, me.lon, floor(o.lat * 100) / 100 + 0.005, floor(o.lon * 80) / 80 + 0.00625) / 1000;
+     return case when km < 2  then jsonb_build_object('rank', 2, 'label', '2 km''den yakın')
+                 when km < 5  then jsonb_build_object('rank', 3, 'label', '2-5 km uzakta')
+                 when km < 10 then jsonb_build_object('rank', 4, 'label', '5-10 km uzakta')
+                 else              jsonb_build_object('rank', 5, 'label', '10 km''den uzak') end;
+   end $$;
+
+create function private.venue_json(v private.venues, me private.presence) returns jsonb language sql stable as
+$$ select jsonb_build_object(
+     'id', v.id, 'name', v.name, 'category', v.category,
+     'neighborhood', (select name from private.neighborhoods where id = v.neighborhood_id),
+     'distance_m', round(private.distance_m(me.lat, me.lon, v.lat, v.lon)),
+     'here', private.distance_m(me.lat, me.lon, v.lat, v.lon) <= v.radius_m,
+     'rating', (select round(avg(rating), 1) from (
+         select distinct on (user_id) rating from private.checkins
+          where venue_id = v.id and rating is not null order by user_id, created_at desc) x),
+     'rating_count', (select count(distinct user_id) from private.checkins where venue_id = v.id and rating is not null),
+     'active_count', (select count(distinct user_id) from private.checkins where venue_id = v.id and expires_at > now())) $$;
+
+create function private.valid_paths(u uuid, paths text[]) returns boolean language sql immutable as
+$$ select coalesce(bool_and(p ~ ('^' || u::text || '/[A-Za-z0-9_-]{8,64}\.jpg$')), true)
+          and count(distinct p) = count(*) from unnest(paths) p $$;
+
+-- ───────────────────────── API: hesap ─────────────────────────
+
+create function public.me() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare u uuid := auth.uid(); p private.profiles; c private.checkins; begin
+     if u is null then perform private.fail('not_signed_in'); end if;
+     select * into p from private.profiles where id = u;
+     if not found then return jsonb_build_object('id', u, 'profile', null); end if;
+     select * into c from private.active_checkin(u);
+     return jsonb_build_object('id', u,
+       'banned', p.banned_at is not null,
+       'moderator', exists (select 1 from private.moderators where user_id = u),
+       'reviewer', exists (select 1 from private.reviewers where user_id = u),
+       'hide_checkins', p.hide_checkins,
+       'profile', jsonb_build_object('name', p.name, 'birth_date', p.birth_date, 'age', private.age(p.birth_date),
+                                     'bio', p.bio, 'photos', private.photo_list(u)),
+       'checkin', case when c.id is null then null else jsonb_build_object(
+         'id', c.id, 'kind', case when c.venue_id is null then 'neighborhood' else 'venue' end,
+         'venue_id', c.venue_id,
+         'name', coalesce((select name from private.venues where id = c.venue_id),
+                          (select name from private.neighborhoods where id = c.neighborhood_id)),
+         'expires_at', c.expires_at) end);
+   end $$;
+
+create function public.save_profile(p_name text, p_birth_date date, p_bio text, p_photos text[], p_accept_terms boolean)
+returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare u uuid := auth.uid(); old private.profiles; mail text; begin
+     if u is null then perform private.fail('not_signed_in'); end if;
+     p_name := btrim(regexp_replace(p_name, '\s+', ' ', 'g')); p_bio := btrim(p_bio);
+     if p_name is null or char_length(p_name) not between 2 and 30 then perform private.fail('bad_name'); end if;
+     if p_bio is null or char_length(p_bio) not between 10 and 300 then perform private.fail('bad_bio'); end if;
+     if coalesce(cardinality(p_photos), 0) not between 1 and 6 then perform private.fail('photo_required'); end if;
+     if not private.valid_paths(u, p_photos) then perform private.fail('bad_photo'); end if;
+
+     select * into old from private.profiles where id = u for update;
+     if found then
+       if old.banned_at is not null then perform private.fail('banned'); end if;
+       -- Doğum tarihi sonradan değiştirilemez; yaş kuralı böyle aşılamaz.
+       update private.profiles set name = p_name, bio = p_bio where id = u;
+     else
+       if p_accept_terms is not true then perform private.fail('terms_required'); end if;
+       if p_birth_date is null or p_birth_date < date '1900-01-01' then perform private.fail('bad_birth_date'); end if;
+       if private.age(p_birth_date) < 18 then perform private.fail('underage'); end if;
+       select email into mail from auth.users where id = u;
+       if exists (select 1 from private.banned_emails where email_hash = private.email_hash(mail)) then perform private.fail('banned'); end if;
+       insert into private.profiles (id, name, birth_date, bio) values (u, p_name, p_birth_date, p_bio);
+     end if;
+
+     delete from private.reports where created_at < now() - interval '12 months';
+     -- Moderatörün kaldırdığı fotoğraf aynı yolla geri gelemez.
+     if exists (select 1 from private.profile_photos where user_id = u and hidden and path = any (p_photos)) then
+       perform private.fail('bad_photo');
+     end if;
+     delete from private.profile_photos where user_id = u and not hidden;
+     insert into private.profile_photos (user_id, path, position)
+       select u, x.path, x.n from unnest(p_photos) with ordinality x(path, n);
+     return public.me();
+   end $$;
+
+create function public.set_hide_checkins(p_hide boolean) returns void language plpgsql security definer set search_path = '' as
+$$ begin update private.profiles set hide_checkins = p_hide where id = private.require_user(); end $$;
+
+create function public.my_photo_paths() returns jsonb language sql stable security definer set search_path = '' as
+$$ select coalesce(jsonb_agg(path), '[]') from (
+     select path from private.profile_photos where user_id = auth.uid()
+     union all
+     select vp.path from private.venue_photos vp join private.checkins c on c.id = vp.checkin_id where c.user_id = auth.uid()) x $$;
+
+-- Hesabı ve bağlı her şeyi siler (profil, konum, check-in, beğeni, eşleşme, mesaj).
+create function public.delete_account() returns void language plpgsql security definer set search_path = '' as
+$$ declare u uuid := auth.uid(); begin
+     if u is null then perform private.fail('not_signed_in'); end if;
+     delete from auth.users where id = u;
+   end $$;
+
+-- ───────────────────────── API: konum ─────────────────────────
+
+create function public.ping(p_lat float8, p_lon float8, p_accuracy float8, p_mocked boolean)
+returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare p private.presence; begin
+     p := private.locate(p_lat, p_lon, p_accuracy, p_mocked);
+     return jsonb_build_object('in_city', p.city_id is not null,
+       'city', (select name from private.cities where id = p.city_id),
+       'neighborhood', (select name from private.neighborhoods where id = p.neighborhood_id),
+       'district', (select district from private.neighborhoods where id = p.neighborhood_id));
+   end $$;
+
+-- ───────────────────────── API: mekân ve check-in ─────────────────────────
+
+create function public.nearby_venues() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); begin
+     return (select coalesce(jsonb_agg(j order by (j->>'distance_m')::float8), '[]') from (
+       select private.venue_json(v, me) j from private.venues v
+        where v.city_id = me.city_id and not v.hidden
+          and v.lat between me.lat - 0.02 and me.lat + 0.02 and v.lon between me.lon - 0.03 and me.lon + 0.03
+        order by private.distance_m(me.lat, me.lon, v.lat, v.lon) limit 30) x);
+   end $$;
+
+create function public.search_venues(p_query text) returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); q text; begin
+     q := '%' || replace(replace(replace(btrim(p_query), '\', '\\'), '%', '\%'), '_', '\_') || '%';
+     if char_length(q) < 4 then return '[]'; end if;
+     return (select coalesce(jsonb_agg(j order by (j->>'distance_m')::float8), '[]') from (
+       select private.venue_json(v, me) j from private.venues v
+        where v.city_id = me.city_id and not v.hidden
+          and translate(lower(v.name), 'ıi̇', 'ii') like translate(lower(q), 'ıi̇', 'ii')
+        order by private.distance_m(me.lat, me.lon, v.lat, v.lon) limit 30) x);
+   end $$;
+
+create function public.venue(p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); v private.venues; here_now boolean; begin
+     select * into v from private.venues where id = p_id and city_id = me.city_id and not hidden;
+     if not found then perform private.fail('not_found'); end if;
+     -- Şu an mekânda kimlerin olduğunu yalnızca orada check-in yapmış olanlar görür.
+     here_now := coalesce((private.active_checkin(me.user_id)).venue_id = v.id, false);
+     return private.venue_json(v, me) || jsonb_build_object(
+       'here_now', here_now,
+       'photos', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'path', x.path, 'user_id', x.user_id)), '[]') from (
+          select vp.id, vp.path, c.user_id from private.venue_photos vp join private.checkins c on c.id = vp.checkin_id
+           join private.profiles pr on pr.id = c.user_id
+           where c.venue_id = v.id and not vp.hidden and pr.banned_at is null and not private.is_blocked(me.user_id, c.user_id)
+           order by vp.id desc limit 30) x),
+       'checkins', (select coalesce(jsonb_agg(x.j order by x.created_at desc), '[]') from (
+          select c.created_at, jsonb_build_object('id', c.id, 'user_id', c.user_id, 'name', pr.name,
+             'rating', c.rating, 'comment', case when c.comment_hidden then null else c.comment end,
+             'active', c.expires_at > now(),
+             'days_ago', (now()::date - c.created_at::date)) j
+            from private.checkins c join private.profiles pr on pr.id = c.user_id
+           where c.venue_id = v.id and pr.banned_at is null and not private.is_blocked(me.user_id, c.user_id)
+             and (c.user_id = me.user_id or (not pr.hide_checkins and (c.expires_at <= now() or here_now)))
+           order by c.created_at desc limit 20) x));
+   end $$;
+
+create function private.new_checkin(me private.presence, p_venue uuid, p_neighborhood bigint, p_rating int, p_comment text)
+returns uuid language plpgsql as
+$$ declare new_id uuid; begin
+     if (select count(*) from private.checkins where user_id = me.user_id and created_at > now() - interval '24 hours') >= 20 then
+       perform private.fail('rate_limit');
+     end if;
+     update private.checkins set expires_at = now() where user_id = me.user_id and expires_at > now();
+     insert into private.checkins (user_id, city_id, neighborhood_id, venue_id, rating, comment)
+       values (me.user_id, me.city_id, p_neighborhood, p_venue, p_rating, nullif(btrim(p_comment), '')) returning id into new_id;
+     return new_id;
+   end $$;
+
+create function public.check_in_neighborhood(p_lat float8, p_lon float8, p_accuracy float8, p_mocked boolean)
+returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare me private.presence; begin
+     me := private.locate(p_lat, p_lon, p_accuracy, p_mocked);
+     if me.city_id is null then perform private.fail('outside_city'); end if;
+     if me.neighborhood_id is null then perform private.fail('no_neighborhood'); end if;
+     perform private.new_checkin(me, null, me.neighborhood_id, null, null);
+     return public.me();
+   end $$;
+
+create function public.check_in_venue(p_venue uuid, p_lat float8, p_lon float8, p_accuracy float8, p_mocked boolean,
+                                      p_rating int default null, p_comment text default null, p_photos text[] default '{}')
+returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare me private.presence; v private.venues; cid uuid; begin
+     me := private.locate(p_lat, p_lon, p_accuracy, p_mocked);
+     if me.city_id is null then perform private.fail('outside_city'); end if;
+     select * into v from private.venues where id = p_venue and city_id = me.city_id and not hidden;
+     if not found then perform private.fail('not_found'); end if;
+     if private.distance_m(me.lat, me.lon, v.lat, v.lon) > v.radius_m then perform private.fail('not_at_venue'); end if;
+     if p_rating is not null and p_rating not between 1 and 5 then perform private.fail('bad_rating'); end if;
+     if char_length(p_comment) > 280 then perform private.fail('bad_comment'); end if;
+     if coalesce(cardinality(p_photos), 0) > 3 then perform private.fail('too_many_photos'); end if;
+     if not private.valid_paths(me.user_id, p_photos) then perform private.fail('bad_photo'); end if;
+     cid := private.new_checkin(me, v.id, v.neighborhood_id, p_rating, p_comment);
+     insert into private.venue_photos (checkin_id, path) select cid, x from unnest(p_photos) x;
+     return public.me();
+   end $$;
+
+create function public.check_out() returns jsonb language plpgsql security definer set search_path = '' as
+$$ begin
+     update private.checkins set expires_at = now() where user_id = private.require_user() and expires_at > now();
+     return public.me();
+   end $$;
+
+create function public.add_venue(p_name text, p_category text, p_lat float8, p_lon float8, p_accuracy float8, p_mocked boolean)
+returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare me private.presence; v private.venues; begin
+     me := private.locate(p_lat, p_lon, p_accuracy, p_mocked);
+     if me.city_id is null then perform private.fail('outside_city'); end if;
+     p_name := btrim(regexp_replace(p_name, '\s+', ' ', 'g'));
+     if p_name is null or char_length(p_name) not between 2 and 80 then perform private.fail('bad_name'); end if;
+     -- Okul, hastane, ibadethane, konut bilerek yok: kişilerin hassas bilgisini açığa çıkarır.
+     if p_category is null or p_category not in ('kafe','restoran','bar','park','spor','kultur','alisveris','diger') then
+       perform private.fail('bad_category');
+     end if;
+     select * into v from private.venues where city_id = me.city_id and not hidden and lower(name) = lower(p_name)
+        and private.distance_m(me.lat, me.lon, lat, lon) < 150 limit 1;
+     if not found then
+       if (select count(*) from private.venues where created_by = me.user_id and created_at > now() - interval '24 hours') >= 5 then
+         perform private.fail('rate_limit');
+       end if;
+       insert into private.venues (city_id, neighborhood_id, name, category, lat, lon, created_by)
+         values (me.city_id, me.neighborhood_id, p_name, p_category, me.lat, me.lon, me.user_id) returning * into v;
+     end if;
+     return private.venue_json(v, me);
+   end $$;
+
+-- ───────────────────────── API: keşfet, beğeni, sohbet ─────────────────────────
+
+create function public.discover() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); mine private.checkins; begin
+     select * into mine from private.active_checkin(me.user_id);
+     return (select coalesce(jsonb_agg(x.card order by x.rank, x.updated_at desc), '[]') from (
+       select (pr.prox->>'rank')::int as rank, pr.updated_at,
+              jsonb_build_object('id', pr.id, 'name', pr.name, 'age', private.age(pr.birth_date), 'bio', pr.bio,
+                                 'photos', private.photo_list(pr.id), 'proximity', pr.prox->>'label',
+                                 'close', (pr.prox->>'rank')::int < 2) as card
+         from (select p.*, s.updated_at, private.proximity(me, mine, p.id) prox
+                 from private.presence s join private.profiles p on p.id = s.user_id
+                where s.city_id = me.city_id and s.updated_at > now() - interval '14 days'
+                  and p.id <> me.user_id and p.banned_at is null
+                  and exists (select 1 from private.profile_photos ph where ph.user_id = p.id and not ph.hidden)
+                  and not private.is_blocked(me.user_id, p.id)
+                  -- "Geç" denen kişi 30 gün sonra yeniden çıkabilir.
+                  and not exists (select 1 from private.swipes w where w.from_id = me.user_id and w.to_id = p.id
+                                   and (w.liked or w.created_at > now() - interval '30 days'))
+                order by (exists (select 1 from private.checkins c where c.user_id = p.id and c.expires_at > now()
+                                   and c.neighborhood_id = mine.neighborhood_id)) desc, s.updated_at desc
+                limit 200) pr
+        order by 1, 2 desc limit 20) x);
+   end $$;
+
+create function public.swipe(p_to uuid, p_like boolean) returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); m private.matches; x uuid; y uuid; mutual boolean; begin
+     if p_to = me.user_id or p_like is null then perform private.fail('not_found'); end if;
+     if private.is_blocked(me.user_id, p_to) or not exists (
+          select 1 from private.presence s join private.profiles p on p.id = s.user_id
+           where s.user_id = p_to and s.city_id = me.city_id and p.banned_at is null) then
+       perform private.fail('not_found');
+     end if;
+     if p_like and (select count(*) from private.swipes where from_id = me.user_id and liked
+                     and created_at > now() - interval '24 hours') >= 100 then perform private.fail('like_limit'); end if;
+
+     x := least(me.user_id, p_to); y := greatest(me.user_id, p_to);
+     -- İki kişi aynı anda beğenirse eşleşme kaçmasın.
+     perform pg_advisory_xact_lock(hashtextextended(x::text || y::text, 0));
+     select * into m from private.matches where a = x and b = y;
+     if found then
+       return jsonb_build_object('matched', m.ended_at is null, 'match_id', case when m.ended_at is null then m.id end);
+     end if;
+     insert into private.swipes (from_id, to_id, liked) values (me.user_id, p_to, p_like)
+       on conflict (from_id, to_id) do update set liked = excluded.liked, created_at = now();
+     mutual := p_like and exists (select 1 from private.swipes where from_id = p_to and to_id = me.user_id and liked);
+     if not mutual then return jsonb_build_object('matched', false, 'match_id', null); end if;
+     insert into private.matches (a, b) values (x, y) returning * into m;
+     return jsonb_build_object('matched', true, 'match_id', m.id);
+   end $$;
+
+create function public.matches() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); begin
+     return (select coalesce(jsonb_agg(j order by t desc), '[]') from (
+       select coalesce(l.created_at, m.created_at) t, jsonb_build_object(
+          'id', m.id, 'user_id', o.id, 'name', o.name, 'age', private.age(o.birth_date), 'bio', o.bio,
+          'photos', private.photo_list(o.id), 'created_at', m.created_at,
+          'last', case when l.id is null then null else jsonb_build_object('body', case when l.hidden then 'Mesaj kaldırıldı' else l.body end,
+                         'mine', l.sender = me.user_id, 'at', l.created_at) end,
+          'unread', (select count(*) from private.messages g where g.match_id = m.id and g.sender <> me.user_id
+                      and g.id > case when m.a = me.user_id then m.a_read else m.b_read end)) j
+         from private.matches m
+         join private.profiles o on o.id = case when m.a = me.user_id then m.b else m.a end
+         left join lateral (select * from private.messages g where g.match_id = m.id order by g.id desc limit 1) l on true
+        where me.user_id in (m.a, m.b) and m.ended_at is null and o.banned_at is null
+          and not private.is_blocked(me.user_id, o.id)) x);
+   end $$;
+
+create function private.my_match(u uuid, p_match uuid) returns private.matches language plpgsql stable as
+$$ declare m private.matches; o uuid; begin
+     select * into m from private.matches where id = p_match and u in (a, b) and ended_at is null;
+     if not found then perform private.fail('no_match'); end if;
+     o := case when m.a = u then m.b else m.a end;
+     if private.is_blocked(u, o) or exists (select 1 from private.profiles where id = o and banned_at is not null) then
+       perform private.fail('no_match');
+     end if;
+     return m;
+   end $$;
+
+create function public.messages(p_match uuid, p_after bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); m private.matches; r jsonb; last_id bigint; begin
+     m := private.my_match(me.user_id, p_match);
+     select coalesce(jsonb_agg(jsonb_build_object('id', id, 'mine', sender = me.user_id,
+              'body', case when hidden then 'Mesaj kaldırıldı' else body end, 'at', created_at) order by id), '[]'), max(id)
+       into r, last_id
+       from (select * from private.messages where match_id = m.id and id > coalesce(p_after, 0) order by id desc limit 200) x;
+     if last_id is not null then
+       update private.matches set a_read = case when a = me.user_id then greatest(a_read, last_id) else a_read end,
+                                  b_read = case when b = me.user_id then greatest(b_read, last_id) else b_read end where id = m.id;
+     end if;
+     return r;
+   end $$;
+
+create function public.send_message(p_match uuid, p_body text) returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare me private.presence := private.require_city(); m private.matches; g private.messages; begin
+     m := private.my_match(me.user_id, p_match);
+     p_body := btrim(p_body, E' \n\t');
+     if p_body is null or char_length(p_body) not between 1 and 1000 then perform private.fail('bad_message'); end if;
+     if (select count(*) from private.messages where sender = me.user_id and created_at > now() - interval '1 minute') >= 30 then
+       perform private.fail('rate_limit');
+     end if;
+     insert into private.messages (match_id, sender, body) values (m.id, me.user_id, p_body) returning * into g;
+     return jsonb_build_object('id', g.id, 'mine', true, 'body', g.body, 'at', g.created_at);
+   end $$;
+
+create function public.unmatch(p_match uuid) returns void language plpgsql security definer set search_path = '' as
+$$ declare u uuid := private.require_user(); begin
+     update private.matches set ended_at = now() where id = p_match and u in (a, b) and ended_at is null;
+   end $$;
+
+-- ───────────────────────── API: güvenlik (şehir dışında da çalışır) ─────────────────────────
+
+create function public.block_user(p_user uuid) returns void language plpgsql security definer set search_path = '' as
+$$ declare u uuid := private.require_user(); begin
+     if p_user = u or not exists (select 1 from private.profiles where id = p_user) then perform private.fail('not_found'); end if;
+     insert into private.blocks (blocker, blocked) values (u, p_user) on conflict do nothing;
+     update private.matches set ended_at = now() where a = least(u, p_user) and b = greatest(u, p_user) and ended_at is null;
+   end $$;
+
+create function public.unblock_user(p_user uuid) returns void language plpgsql security definer set search_path = '' as
+$$ begin delete from private.blocks where blocker = private.require_user() and blocked = p_user; end $$;
+
+create function public.blocked_users() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ declare u uuid := private.require_user(); begin
+     return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by b.created_at desc), '[]')
+       from private.blocks b join private.profiles p on p.id = b.blocked where b.blocker = u);
+   end $$;
+
+create function public.report(p_kind text, p_target text, p_reason text, p_details text default null)
+returns void language plpgsql security definer set search_path = '' as
+$$ declare u uuid := private.require_user(); who uuid; ev jsonb; reporters int; begin
+     if p_reason is null or p_reason not in ('taciz','cinsel','yas','sahte','nefret','spam','diger') then perform private.fail('bad_reason'); end if;
+     if char_length(p_details) > 500 then perform private.fail('bad_details'); end if;
+     if (select count(*) from private.reports where reporter = u and created_at > now() - interval '24 hours') >= 30 then
+       perform private.fail('rate_limit');
+     end if;
+     begin
+       case p_kind
+         when 'user' then
+           select id, jsonb_build_object('name', name, 'bio', bio, 'photos', private.photo_list(id))
+             into who, ev from private.profiles where id = p_target::uuid;
+         when 'venue' then
+           select created_by, jsonb_build_object('name', name) into who, ev from private.venues where id = p_target::uuid;
+         when 'venue_photo' then
+           select c.user_id, jsonb_build_object('path', vp.path) into who, ev
+             from private.venue_photos vp join private.checkins c on c.id = vp.checkin_id where vp.id = p_target::bigint;
+         when 'comment' then
+           select user_id, jsonb_build_object('comment', comment) into who, ev from private.checkins where id = p_target::uuid;
+         when 'message' then
+           -- Yalnızca kendi sohbetindeki, karşı tarafın yazdığı mesaj şikayet edilebilir.
+           select g.sender, jsonb_build_object('body', g.body) into who, ev
+             from private.messages g join private.matches m on m.id = g.match_id
+            where g.id = p_target::bigint and u in (m.a, m.b) and g.sender <> u;
+         else null;
+       end case;
+     exception when invalid_text_representation or numeric_value_out_of_range then ev := null;
+     end;
+     if ev is null then perform private.fail('not_found'); end if;
+
+     -- Gizlilik metnindeki söz: şikayetler en fazla 12 ay saklanır.
+     delete from private.reports where created_at < now() - interval '12 months';
+     insert into private.reports (reporter, kind, target_id, target_user, reason, details, evidence)
+       values (u, p_kind, p_target, who, p_reason, nullif(btrim(p_details), ''), ev)
+       on conflict do nothing;
+
+     -- Üç farklı kişinin şikayet ettiği içerik, moderatör bakana kadar gizlenir.
+     select count(distinct reporter) into reporters from private.reports
+      where kind = p_kind and target_id = p_target and status = 'open';
+     if reporters >= 3 then
+       if p_kind = 'venue' then update private.venues set hidden = true where id = p_target::uuid;
+       elsif p_kind = 'venue_photo' then update private.venue_photos set hidden = true where id = p_target::bigint;
+       elsif p_kind = 'comment' then update private.checkins set comment_hidden = true where id = p_target::uuid;
+       end if;
+     end if;
+   end $$;
+
+-- ───────────────────────── API: moderasyon ─────────────────────────
+
+create function public.is_moderator() returns boolean language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from private.moderators where user_id = auth.uid()) $$;
+
+create function public.mod_queue() returns jsonb language plpgsql stable security definer set search_path = '' as
+$$ begin
+     if not public.is_moderator() then perform private.fail('forbidden'); end if;
+     return (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'reason', r.reason, 'details', r.details,
+         'evidence', r.evidence, 'target_user', r.target_user, 'at', r.created_at,
+         'target_name', (select name from private.profiles where id = r.target_user),
+         'same_target', (select count(*) from private.reports z where z.kind = r.kind and z.target_id = r.target_id and z.status = 'open'))
+         order by (r.reason = 'yas') desc, r.created_at), '[]')
+       from (select * from private.reports where status = 'open' order by (reason = 'yas') desc, created_at limit 50) r);
+   end $$;
+
+-- p_action: dismiss (sorun yok), remove (içeriği kaldır), ban (hesabı kapat).
+-- Depodan silinmesi gereken dosya yollarını döndürür.
+create function public.mod_resolve(p_report bigint, p_action text) returns jsonb
+language plpgsql security definer set search_path = '' as
+$$ declare r private.reports; paths jsonb := '[]'; begin
+     if not public.is_moderator() then perform private.fail('forbidden'); end if;
+     select * into r from private.reports where id = p_report and status = 'open' for update;
+     if not found then perform private.fail('not_found'); end if;
+     if p_action = 'dismiss' then
+       if r.kind = 'venue' then update private.venues set hidden = false where id = r.target_id::uuid;
+       elsif r.kind = 'venue_photo' then update private.venue_photos set hidden = false where id = r.target_id::bigint;
+       elsif r.kind = 'comment' then update private.checkins set comment_hidden = false where id = r.target_id::uuid;
+       end if;
+     elsif p_action = 'remove' then
+       if r.kind = 'venue' then update private.venues set hidden = true where id = r.target_id::uuid;
+       elsif r.kind = 'venue_photo' then
+         update private.venue_photos set hidden = true where id = r.target_id::bigint;
+         paths := jsonb_build_array(r.evidence->>'path');
+       elsif r.kind = 'comment' then update private.checkins set comment_hidden = true where id = r.target_id::uuid;
+       elsif r.kind = 'message' then update private.messages set hidden = true where id = r.target_id::bigint;
+       elsif r.kind = 'user' then
+         update private.profile_photos set hidden = true where user_id = r.target_user and r.evidence->'photos' ? path;
+         paths := coalesce(r.evidence->'photos', '[]');
+       end if;
+     elsif p_action = 'ban' then
+       if r.target_user is null then perform private.fail('not_found'); end if;
+       select coalesce(jsonb_agg(path), '[]') into paths from (
+         select path from private.profile_photos where user_id = r.target_user
+         union all select vp.path from private.venue_photos vp join private.checkins c on c.id = vp.checkin_id where c.user_id = r.target_user) x;
+       update private.profiles set banned_at = now() where id = r.target_user;
+       update private.checkins set expires_at = now() where user_id = r.target_user and expires_at > now();
+       insert into private.banned_emails (email_hash) select private.email_hash(email) from auth.users where id = r.target_user on conflict do nothing;
+     else perform private.fail('bad_action');
+     end if;
+     update private.reports set resolved_by = auth.uid(), resolved_at = now(),
+            status = case p_action when 'dismiss' then 'dismissed' when 'remove' then 'removed' else 'banned' end
+      where status = 'open' and kind = r.kind and target_id = r.target_id;
+     return paths;
+   end $$;
+
+-- ───────────────────────── Yönetim: şehir verisi yükleme ─────────────────────────
+-- Yalnızca service_role anahtarıyla (GitHub Actions) çağrılır.
+
+create function private.ring_from_json(j jsonb) returns polygon language sql immutable as
+$$ select ('(' || string_agg('(' || (p->>0)::float8 || ',' || (p->>1)::float8 || ')', ',' order by n) || ')')::polygon
+     from jsonb_array_elements(j) with ordinality x(p, n) $$;
+
+create function public.admin_import_city(p jsonb) returns bigint language plpgsql security definer set search_path = '' as
+$$ declare cid bigint; begin
+     insert into private.cities (name, osm_id, center_lat, center_lon)
+       values (p->>'name', (p->>'osm_id')::bigint, (p->>'lat')::float8, (p->>'lon')::float8)
+       on conflict (osm_id) do update set name = excluded.name, center_lat = excluded.center_lat, center_lon = excluded.center_lon
+       returning id into cid;
+     delete from private.rings where city_id = cid;
+     insert into private.rings (city_id, ring) select cid, private.ring_from_json(r) from jsonb_array_elements(p->'rings') r;
+     return cid;
+   end $$;
+
+create function public.admin_import_neighborhoods(p_city bigint, p jsonb) returns int language plpgsql security definer set search_path = '' as
+$$ declare n jsonb; nid bigint; k int := 0; begin
+     for n in select * from jsonb_array_elements(p) loop
+       insert into private.neighborhoods (city_id, name, district, osm_id)
+         values (p_city, n->>'name', n->>'district', (n->>'osm_id')::bigint)
+         on conflict (osm_id) do update set name = excluded.name, district = excluded.district returning id into nid;
+       delete from private.rings where neighborhood_id = nid;
+       insert into private.rings (neighborhood_id, ring) select nid, private.ring_from_json(r) from jsonb_array_elements(n->'rings') r;
+       k := k + 1;
+     end loop;
+     return k;
+   end $$;
+
+create function public.admin_import_venues(p_city bigint, p jsonb) returns int language plpgsql security definer set search_path = '' as
+$$ declare k int; begin
+     insert into private.venues (city_id, neighborhood_id, name, category, lat, lon, radius_m, osm_key)
+       select p_city, private.neighborhood_at(p_city, (v->>'lat')::float8, (v->>'lon')::float8), left(v->>'name', 80), v->>'category',
+              (v->>'lat')::float8, (v->>'lon')::float8, least(600, greatest(60, (v->>'radius_m')::int)), v->>'key'
+         from jsonb_array_elements(p) v where char_length(v->>'name') >= 2
+       on conflict (osm_key) do update set name = excluded.name, category = excluded.category, lat = excluded.lat,
+         lon = excluded.lon, radius_m = excluded.radius_m, neighborhood_id = excluded.neighborhood_id;
+     get diagnostics k = row_count;
+     return k;
+   end $$;
+
+-- ───────────────────────── Yetkiler ─────────────────────────
+
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure sig, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname in ('me','save_profile','set_hide_checkins','my_photo_paths','delete_account','ping',
+              'nearby_venues','search_venues','venue','check_in_neighborhood','check_in_venue','check_out','add_venue','discover','swipe',
+              'matches','messages','send_message','unmatch','block_user','unblock_user','blocked_users','report','is_moderator','mod_queue',
+              'mod_resolve','admin_import_city','admin_import_neighborhoods','admin_import_venues') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    execute format('grant execute on function %s to %I', f.sig,
+                   case when f.proname like 'admin\_%' then 'service_role' else 'authenticated' end);
+  end loop;
+end $$;
+
+-- ───────────────────────── Fotoğraf deposu ─────────────────────────
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('photos', 'photos', true, 3145728, array['image/jpeg']) on conflict (id) do nothing;
+
+create policy "kendi klasorune yukle" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "kendi dosyasini gor" on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_moderator()));
+create policy "kendi dosyasini sil" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_moderator()));
