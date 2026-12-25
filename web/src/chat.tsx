@@ -102,7 +102,7 @@ export function Chat({ match: m, onBack, onChange }: { match: Match; onBack(): v
   useLayoutEffect(() => {
     const s = box.current?.parentElement; if (!s) return;
     if (keep.current) { s.scrollTop = s.scrollHeight - keep.current; keep.current = 0; } else if (stick.current) s.scrollTop = s.scrollHeight;
-  }, [log, person, pending.length]);
+  }, [log, person, pending.map((x) => (x.error ? 1 : 0)).join()]);
   useEffect(() => { const s = box.current?.parentElement; if (!s) return; const f = () => { stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80; }; s.addEventListener('scroll', f); return () => s.removeEventListener('scroll', f); }, [!log]);
 
   const more = async () => {

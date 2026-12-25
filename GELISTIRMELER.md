@@ -51,6 +51,19 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 32. **Simge kısayolları.** Uygulama simgesine basılı tutunca Check-in ve Sohbetler.
 33. **Keşfet sıralaması.** Eşit yakınlıkta seni beğenmiş olan önce gelir; kim olduğu söylenmez.
 
+### Üçüncü tur
+34. **Veri tasarrufu.** Düzenli yoklamada liste değişmediyse yalnızca özet iner: 80 eşleşmede 39 KB yerine 1 KB'den az.
+35. **Mesaj anında görünür.** Gitmezse "Yeniden dene" çıkar; yanıt yolda kaybolsa bile iki kez yazılmaz.
+36. **Geç açılan sohbet düzeltildi.** Yavaş ağda "Mesaj yaz"dan sonra başka yere geçince sohbet kendiliğinden üste atlıyordu. Rastgele dokunma testi buldu.
+37. **Mahalle sayfası.** Üstteki tabelaya dokun: şu an ve bu hafta kaç kişi, en çok uğranan yerler.
+38. **Hareketli saatler.** Mekân sayfasında; en az 5 farklı kişi uğradıysa.
+39. **Tür simgeleri.** Mekân listesinde küçük tabela biçiminde.
+40. **Arkadaşını çağır.** Profilde, mahalle sayfasında ve keşfet boşken.
+41. **Şikayetlerim.** Şikayetin sonucu görünür.
+42. **Kaldırılan içerik bildirimi.** İçeriği kaldırılan kişi nedenini öğrenir.
+
+20 bin kişi ve 5 bin mekânla ölçüldü: en yavaş sorgu 84 ms. Altı kat yavaşlatılmış işlemcide açılış 1,3 saniye.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.

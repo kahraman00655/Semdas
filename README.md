@@ -68,6 +68,9 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Günün planı | 80 karakter, 24 saat; bağlantı, telefon ve IBAN engelli |
 | Soru oyunu | Soran kendi cevabını da yazar; cevaplar ikisi de yazınca açılır; aynı anda 1 açık soru |
 | Fotoğraf onayı | Moderatör gözle bakar; poz 15 dakika geçerli, günde 5 deneme; yeni fotoğraf eklenince işaret düşer |
+| Hareketli saatler | Son 90 gün; en az 5 farklı kişi uğradıysa gösterilir |
+| Şikayet sonucu | Şikayet eden sonucu, içeriği kaldırılan nedeni görür; kimin şikayet ettiği söylenmez |
+| Yeniden gönderim | Her özel mesajın numarası var; aynı gönderim iki kez denenirse tek mesaj yazılır |
 | Rozet ve geçmiş | Yalnızca kişinin kendisi görür |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
 
@@ -81,6 +84,7 @@ Root'lu telefonda sahte GPS işareti gizlenebilir; istemciden gelen konum hiçbi
     bun test tests/             # sunucu kuralları
     bun tests/server.ts &       # yerel sunucu
     python3 tests/e2e.py        # iki kullanıcıyla uçtan uca deneme
+    python3 tests/maymun.py 1500 7    # rastgele dokunuşlarla çökme ve sıkışma arar
     python3 tests/ekran.py koyu 1.3   # her ekran: taşma, kontrast, küçük düğme (tema, yazı ölçeği)
     cd web && bun install && bun run build   # arayüz -> app/src/main/assets/www
 

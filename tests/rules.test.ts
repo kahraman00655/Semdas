@@ -685,6 +685,21 @@ test('aynı gönderim iki kez denenirse tek mesaj yazılır', async () => {
   await send(b, 'benimki', no); await send(a, 'numarasız', null); await send(a, 'numarasız', null); expect((await rpc(a, 'messages', '$1', [m])).length).toBe(4);
 });
 
+test('mahalle sayfası ve hareketli saatler: 5 kişiden az ise saat gösterilmez', async () => {
+  await sql(`delete from auth.users where email like 'u%'`); const us = []; for (let i = 0; i < 5; i++) us.push(await user('Kişi' + 'abcde'[i], CAFE));
+  for (const u of us.slice(0, 4)) await venueIn(u, cafe, CAFE); expect((await rpc(us[0]!, 'venue', '$1', [cafe])).hours).toBeNull();
+  await venueIn(us[4]!, cafe, CAFE); const h = (await rpc(us[0]!, 'venue', '$1', [cafe])).hours; expect(h.length).toBe(8); expect(h.reduce((a: number, b: number) => a + b)).toBe(5);
+  const hd = await rpc(us[0]!, 'hood'); expect(hd).toMatchObject({ name: 'Batı Mahallesi', now: 5, week: 5 }); expect(hd.venues.map((v: any) => v.name)).toEqual(['İnci Kahvesi']); expect(JSON.stringify(hd)).not.toContain('Kişia');
+});
+
+test('şikayet sonucu şikayet edene, kaldırma nedeni içerik sahibine bildirilir', async () => {
+  const a = await user('Sahip', CAFE), b = await user('Bildiren', CAFE), mod = await user('Hakem', CAFE); await sql('insert into private.moderators values ($1) on conflict do nothing', [mod]);
+  await rpc(b, 'report', '$1,$2,$3', ['user', a, 'sahte']); expect((await rpc(b, 'my_reports'))[0]).toMatchObject({ kind: 'user', reason: 'sahte', result: 'open' });
+  const [{ id }] = await sql(`select id from private.reports where target_user = $1`, [a]); await rpc(mod, 'mod_resolve', '$1,$2', [id, 'remove']);
+  expect((await rpc(b, 'my_reports'))[0].result).toBe('acted'); expect(await rpc(a, 'my_reports')).toEqual([]);
+  const n = (await rpc(a, 'me')).notices; expect(n).toMatchObject([{ kind: 'user', reason: 'sahte' }]); expect(JSON.stringify(n)).not.toContain(b); await rpc(a, 'seen_notices'); expect((await rpc(a, 'me')).notices).toEqual([]);
+});
+
 test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
   const a = await user('Temiz', CAFE), b = await user('Pak', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
   const send = (t: string) => rpc(a, 'send_message', '$1,$2', [m, t]), eski = await send('eski söz'), yeni = await send('yeni söz');

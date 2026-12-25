@@ -44,7 +44,7 @@ export class Demo implements Backend {
   private seen = new Set<string>(); private blocked = new Set<string>();
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
   private filters: Filters = { gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false };
-  private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private onay: null | 'pending' | 'approved' | 'rejected' | 'stale' = null; private saved = new Set<string>(['v4']); private past: any[] = [];
+  private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private onay: null | 'pending' | 'approved' | 'rejected' | 'stale' = null; private saved = new Set<string>(['v4']); private past: any[] = []; private reports: any[] = [];
   private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
@@ -123,7 +123,7 @@ export class Demo implements Backend {
       }
       case 'venue': {
         this.city(); const v = find(a.p_id), hereNow = this.checkin?.venue_id === v.id;
-        return { ...this.json(v), here_now: hereNow, photos: v.photos.filter((p) => !this.blocked.has(p.user_id)),
+        return { ...this.json(v), hours: v.id === 'v1' ? [1, 0, 3, 9, 7, 11, 6, 2] : null, here_now: hereNow, photos: v.photos.filter((p) => !this.blocked.has(p.user_id)),
           checkins: v.log.filter((c) => !this.blocked.has(c.user_id) && (c.user_id === 'me' || hereNow || c.until < Date.now()))
             .map((c) => ({ ...c, active: c.until > Date.now() })) };
       }
@@ -177,6 +177,8 @@ export class Demo implements Backend {
         setTimeout(() => { if (m.log.filter((x) => x.mine).length === 2) { g.their_reaction = '❤️'; g.rev = ++this.n; } if (next) m.log.push(this.msg(false, next)); }, 1800);
         return { ...g };
       }
+      case 'hood': { this.city(); const vs = this.venues.map((v) => this.json(v)).sort((x, y) => y.rating_count - x.rating_count).slice(0, 4); return { name: 'Çınaraltı', district: 'Merkez', now: vs.reduce((n, v) => n + v.active_count, 0), week: 18, venues: vs }; }
+      case 'my_reports': return this.reports; case 'seen_notices': return null;
       case 'pulse': { const matches = await this.rpc('matches'), tag = JSON.stringify(matches); return { tag, city: await this.rpc('city_status'), ...(tag === a.p_tag ? {} : { matches }) }; }
       case 'ask_question': {
         this.city(); const m = this.matches.find((x) => x.id === a.p_match) ?? fail('no_match'), p = people.find((x) => x.id === m.user_id)!;
@@ -252,7 +254,7 @@ export class Demo implements Backend {
       case 'set_hide_checkins': this.hide = a.p_hide; return null;
       case 'my_photo_paths': return [];
       case 'delete_account': this.profile = null; this.checkin = null; return null;
-      case 'report': return null;
+      case 'report': this.reports.unshift({ id: ++this.n, kind: a.p_kind, reason: a.p_reason, at: new Date().toISOString(), result: 'open' }); return null;
       default: return fail('unknown');
     }
   }
