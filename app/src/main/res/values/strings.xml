@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">Semtdaş</string><string name="kisayol_checkin">Check-in</string><string name="kisayol_sohbet">Sohbetler</string></resources>
+<resources><string name="app_name">Semtdaş</string><string name="kisayol_checkin">Check-in</string><string name="kisayol_sohbet">Sohbetler</string>
+    <string name="webview_eski">Semtdaş’ın açılması için telefonundaki Android System WebView (ya da Chrome) güncel olmalı.\n\nGüncelledikten sonra buraya dön, uygulama kendiliğinden açılır.</string>
+    <string name="webview_guncelle">Güncelle</string>
+    <string name="foto_yeniden">Telefon bellek açmak için uygulamayı yeniden başlattı. Fotoğrafı bir kez daha ekle.</string>
+    <string name="dosya_kaydedildi">Dosya kaydedildi.</string>
+    <string name="dosya_kaydedilemedi">Dosya kaydedilemedi.</string>
+</resources>

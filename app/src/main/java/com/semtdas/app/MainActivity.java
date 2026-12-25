@@ -4,12 +4,17 @@ import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.CalendarContract;
 import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -20,7 +25,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
@@ -41,6 +49,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
 
@@ -54,7 +63,7 @@ public final class MainActivity extends ComponentActivity {
     private ValueCallback<Uri[]> picking;
     private Uri cameraFile;
     private String insetsJs = "";
-    private String saving;
+    private ConnectivityManager network;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> pickOne =
             registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> picked(uri == null ? null : new Uri[]{uri}));
@@ -65,7 +74,27 @@ public final class MainActivity extends ComponentActivity {
     private final ActivityResultLauncher<String> createFile =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), this::write);
     private final ActivityResultLauncher<String[]> askLocation =
-            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> location.onPermissionResult());
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> { if (location != null) location.onPermissionResult(); });
+
+    /** Arayüzün kullandığı özellikler için gereken en eski sistem tarayıcısı. */
+    private static final int MIN_WEBVIEW = 105;
+
+    private final ConnectivityManager.NetworkCallback networkWatcher = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network n) {
+            connected(true);
+        }
+
+        @Override
+        public void onLost(Network n) {
+            connected(false);
+        }
+    };
+
+    /** Sayfadaki navigator.onLine değerini ve "online" olayını besler; WebView bunu kendisi izlemez. */
+    private void connected(boolean on) {
+        runOnUiThread(() -> { if (web != null) web.setNetworkAvailable(on); });
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -75,9 +104,20 @@ public final class MainActivity extends ComponentActivity {
         // Üç tuşlu gezinmede sistemin çizdiği gri şerit yerine sayfanın kendi rengi görünsün.
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
 
+        if (!webViewReady()) {
+            askForUpdate();
+            return;
+        }
+
         location = new LocationSource(this, askLocation, json -> js("window.__semtdasLocation(" + json + ")"));
 
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (RuntimeException e) {
+            // Sistem tarayıcısı o an güncelleniyorsa WebView oluşturulamaz.
+            askForUpdate();
+            return;
+        }
         web.setBackgroundColor(Color.rgb(0x14, 0x32, 0x7f));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -156,6 +196,61 @@ public final class MainActivity extends ComponentActivity {
         web.loadUrl(HOME + tab(getIntent()));
     }
 
+    private static boolean webViewReady() {
+        PackageInfo p = WebView.getCurrentWebViewPackage();
+        if (p == null || p.versionName == null) return false;
+        try {
+            return Integer.parseInt(p.versionName.split("\\.")[0]) >= MIN_WEBVIEW;
+        } catch (NumberFormatException e) {
+            return true;    // Sürüm adı alışılmadık; engellemektense dene.
+        }
+    }
+
+    /** Sistem tarayıcısı çok eskiyse boş ekran yerine ne yapılacağını söyler. Güncelleyip dönünce uygulama açılır. */
+    private void askForUpdate() {
+        PackageInfo p = WebView.getCurrentWebViewPackage();
+        String id = p != null ? p.packageName : "com.google.android.webview";
+        int gap = Math.round(24 * getResources().getDisplayMetrics().density);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setPadding(gap, gap, gap, gap);
+        page.setBackgroundColor(Color.rgb(0x14, 0x32, 0x7f));
+        TextView text = new TextView(this);
+        text.setText(R.string.webview_eski);
+        text.setTextColor(Color.WHITE);
+        text.setGravity(Gravity.CENTER);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        text.setPadding(0, 0, 0, gap);
+        Button button = new Button(this);
+        button.setText(R.string.webview_guncelle);
+        button.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id))));
+        page.addView(text);
+        page.addView(button, new LinearLayout.LayoutParams(-2, -2));
+        setContentView(page);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (web == null) return;
+        network = getSystemService(ConnectivityManager.class);
+        try {
+            // Hiç ağ yokken dinleyici haber vermez; ilk durumu elle söyle.
+            connected(network.getActiveNetwork() != null);
+            network.registerDefaultNetworkCallback(networkWatcher);
+        } catch (RuntimeException e) {
+            network = null;     // Bazı telefonlar dinleyici sınırına takılır; sayfa yine istek sonucundan anlar.
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (network != null) network.unregisterNetworkCallback(networkWatcher);
+        network = null;
+        super.onStop();
+    }
+
     /** Simge kısayolu hangi sekmeyi istiyorsa "#sekme"; yoksa boş. */
     private static String tab(Intent intent) {
         String name = intent == null ? null : intent.getStringExtra("sekme");
@@ -200,23 +295,33 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void picked(Uri[] uris) {
-        if (picking == null) return;
+        if (picking == null) {
+            // Kamera ya da galeri açıkken telefon bellek için uygulamayı kapattı: sayfa yeniden yüklendi.
+            if (uris != null) Toast.makeText(this, R.string.foto_yeniden, Toast.LENGTH_LONG).show();
+            return;
+        }
         picking.onReceiveValue(uris);
         picking = null;
     }
 
     /** Kişi nereye kaydedeceğini kendisi seçer; depolama izni gerekmez. */
     private void write(Uri target) {
-        String text = saving;
-        saving = null;
-        if (target == null || text == null) return;
-        try (OutputStream out = getContentResolver().openOutputStream(target)) {
-            if (out == null) throw new IOException();
-            out.write(text.getBytes(StandardCharsets.UTF_8));
-            Toast.makeText(this, "Dosya kaydedildi.", Toast.LENGTH_SHORT).show();
-        } catch (IOException e) {
-            Toast.makeText(this, "Dosya kaydedilemedi.", Toast.LENGTH_LONG).show();
+        File from = exportFile();
+        if (target != null) {
+            try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+                if (out == null) throw new IOException();
+                Files.copy(from.toPath(), out);
+                Toast.makeText(this, R.string.dosya_kaydedildi, Toast.LENGTH_SHORT).show();
+            } catch (IOException | SecurityException e) {
+                Toast.makeText(this, R.string.dosya_kaydedilemedi, Toast.LENGTH_LONG).show();
+            }
         }
+        from.delete();
+    }
+
+    /** Kayıt yeri seçilirken uygulama yeniden başlasa da veri dursun diye geçici dosyada bekler, sonra silinir. */
+    private File exportFile() {
+        return new File(getCacheDir(), "verilerim.json");
     }
 
     private static boolean night(Configuration c) {
@@ -231,22 +336,30 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onPause() {
-        web.onPause();
+        if (web != null) web.onPause();
         super.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (web != null) web.onResume();
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (web == null && webViewReady()) recreate();    // Sistem tarayıcısı güncellenip dönüldü.
     }
 
     @Override
     protected void onDestroy() {
-        location.stop();
-        ((FrameLayout) web.getParent()).removeView(web);
-        web.destroy();
-        web = null;
+        if (web != null) {
+            location.stop();
+            ((FrameLayout) web.getParent()).removeView(web);
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 
@@ -304,12 +417,12 @@ public final class MainActivity extends ComponentActivity {
         @JavascriptInterface
         public void saveFile(String name, String text) {
             runOnUiThread(() -> {
-                saving = text;
                 try {
+                    Files.write(exportFile().toPath(), text.getBytes(StandardCharsets.UTF_8));
                     createFile.launch(name);
-                } catch (ActivityNotFoundException e) {
-                    saving = null;
-                    Toast.makeText(MainActivity.this, "Dosya kaydedilemedi.", Toast.LENGTH_LONG).show();
+                } catch (IOException | ActivityNotFoundException e) {
+                    exportFile().delete();
+                    Toast.makeText(MainActivity.this, R.string.dosya_kaydedilemedi, Toast.LENGTH_LONG).show();
                 }
             });
         }
