@@ -33,6 +33,7 @@ Aktarımda şifreli: evet. Kullanıcı silme isteyebilir: evet. Üçüncü taraf
 | Kesin ve yaklaşık konum | Evet, zorunlu | Uygulama işlevi, sahteciliği önleme |
 | Ad, e-posta, kullanıcı kimliği, doğum tarihi | Evet, zorunlu | Uygulama işlevi, hesap yönetimi |
 | Fotoğraflar | Evet, zorunlu | Uygulama işlevi |
+| Cinsiyet ve kimleri görmek istediği (Google formunda "Cinsel yönelim" ve "Diğer bilgiler") | Evet, isteğe bağlı, açık rızayla | Uygulama işlevi |
 | İş, ilgi alanları, ne aradığı, kısa cevaplar | Evet, isteğe bağlı | Uygulama işlevi |
 | Uygulama içi mesajlar (özel ve şehir sohbeti) | Evet | Uygulama işlevi, güvenlik |
 | Yorum, puan, check-in | Evet, isteğe bağlı | Uygulama işlevi |

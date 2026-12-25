@@ -1,6 +1,6 @@
 // Sunucusuz deneme modu: aynı kuralları bellekte uygular. Sayfa yenilenince sıfırlanır.
 import { AppError } from './errors';
-import type { Backend, Card, Checkin, Details, Match, Message, Venue } from './types';
+import type { Backend, Card, Checkin, Details, Filters, Match, Message, Venue } from './types';
 
 export const SPOTS = {
   kafe: { label: 'Köşe Kahve’desin', lat: 0.05, lon: 0.05 },
@@ -20,12 +20,12 @@ type V = { id: string; name: string; category: string; lat: number; lon: number;
 
 type Extra = Omit<Details, 'common' | 'venues'> & { fav: string[] };
 const more: Record<string, Extra> = {
-  p1: { job: 'Veteriner teknikeri', intent: 'arkadas', interests: ['kahve', 'kedi', 'yuruyus', 'kitap'], prompts: [{ q: 'pazar', a: 'Erken kahve, uzun yürüyüş, eve dönünce kitap.' }, { q: 'sor', a: 'Mahalledeki kedilerin adını.' }], fav: ['v1', 'v2'], since: '2026-10', stats: { checkins: 23, rated: 6 } },
-  p2: { job: 'Yazılımcı', intent: 'etkinlik', interests: ['bisiklet', 'plak', 'konser', 'yemek'], prompts: [{ q: 'onsuz', a: 'Bisikletim ve babamın plakları.' }], fav: ['v1'], since: '2026-11', stats: { checkins: 9, rated: 4 } },
-  p3: { job: 'Mimarlık öğrencisi', intent: 'sohbet', interests: ['sinema', 'fotograf', 'muze', 'kahve'], prompts: [{ q: 'kesif', a: 'Sahne Sinema’nın pazartesi gösterimleri.' }], fav: ['v4', 'v1'], since: '2026-09', stats: { checkins: 31, rated: 11 } },
-  p4: { job: 'Aşçı', intent: 'bakalim', interests: ['futbol', 'yemek', 'sokak', 'kopek'], prompts: [{ q: 'guldur', a: 'Kendi şakasına gülen insanlar.' }], fav: ['v2'], since: '2026-12', stats: { checkins: 4, rated: 2 } },
-  p5: { job: 'Seramik sanatçısı', intent: 'iliski', interests: ['seramik', 'resim', 'yoga', 'tatli'], prompts: [{ q: 'kose', a: 'Çınar Parkı’nda güneş alan son bank.' }, { q: 'pazar', a: 'Atölyede çamur, akşam sahilde yürüyüş.' }], fav: ['v3', 'v2'], since: '2026-10', stats: { checkins: 17, rated: 8 } },
-  p6: { job: 'Öğretmen', intent: 'arkadas', interests: ['kutuoyunu', 'satranc', 'kosu', 'dil'], prompts: [{ q: 'sor', a: 'Hangi kutu oyununu getireyim diye.' }], fav: [], since: '2026-12', stats: null },
+  p1: { gender: 'kadin', job: 'Veteriner teknikeri', intent: 'arkadas', interests: ['kahve', 'kedi', 'yuruyus', 'kitap'], prompts: [{ q: 'pazar', a: 'Erken kahve, uzun yürüyüş, eve dönünce kitap.' }, { q: 'sor', a: 'Mahalledeki kedilerin adını.' }], fav: ['v1', 'v2'], since: '2026-10', stats: { checkins: 23, rated: 6 } },
+  p2: { gender: 'erkek', job: 'Yazılımcı', intent: 'etkinlik', interests: ['bisiklet', 'plak', 'konser', 'yemek'], prompts: [{ q: 'onsuz', a: 'Bisikletim ve babamın plakları.' }], fav: ['v1'], since: '2026-11', stats: { checkins: 9, rated: 4 } },
+  p3: { gender: 'kadin', job: 'Mimarlık öğrencisi', intent: 'sohbet', interests: ['sinema', 'fotograf', 'muze', 'kahve'], prompts: [{ q: 'kesif', a: 'Sahne Sinema’nın pazartesi gösterimleri.' }], fav: ['v4', 'v1'], since: '2026-09', stats: { checkins: 31, rated: 11 } },
+  p4: { gender: 'erkek', job: 'Aşçı', intent: 'bakalim', interests: ['futbol', 'yemek', 'sokak', 'kopek'], prompts: [{ q: 'guldur', a: 'Kendi şakasına gülen insanlar.' }], fav: ['v2'], since: '2026-12', stats: { checkins: 4, rated: 2 } },
+  p5: { gender: 'kadin', job: 'Seramik sanatçısı', intent: 'iliski', interests: ['seramik', 'resim', 'yoga', 'tatli'], prompts: [{ q: 'kose', a: 'Çınar Parkı’nda güneş alan son bank.' }, { q: 'pazar', a: 'Atölyede çamur, akşam sahilde yürüyüş.' }], fav: ['v3', 'v2'], since: '2026-10', stats: { checkins: 17, rated: 8 } },
+  p6: { gender: 'erkek', job: 'Öğretmen', intent: 'arkadas', interests: ['kutuoyunu', 'satranc', 'kosu', 'dil'], prompts: [{ q: 'sor', a: 'Hangi kutu oyununu getireyim diye.' }], fav: [], since: '2026-12', stats: null },
 };
 const people: (Omit<Card, 'job' | 'interests' | 'common'> & { venue?: string; hood: boolean; replies: string[] })[] = [
   { id: 'p1', name: 'Defne', age: 27, bio: 'Pazar sabahı kahve ve uzun yürüyüş. Mahallenin kedilerini adıyla bilirim.', photos: ['demo/1.svg', 'demo/kahve.svg'], proximity: '', close: false, venue: 'v1', hood: true, replies: ['Selam! Ben de Köşe Kahve’deyim, cam kenarında.', 'Buranın filtre kahvesini denedin mi?'] },
@@ -43,6 +43,7 @@ export class Demo implements Backend {
   private profile: any = null; private hide = false; private checkin: (Checkin & { hood: boolean }) | null = null;
   private seen = new Set<string>(); private blocked = new Set<string>();
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
+  private filters: Filters = { gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false };
   private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
@@ -85,8 +86,8 @@ export class Demo implements Backend {
       active_count: v.log.filter((c) => c.until > Date.now()).length };
   }
   private mini(ids: string[]) { return ids.map((id) => this.venues.find((v) => v.id === id)!).filter(Boolean).map((v) => ({ id: v.id, name: v.name, category: v.category })); }
-  private details(e: Extra) { return { job: e.job, intent: e.intent, interests: e.interests, prompts: e.prompts, since: e.since, stats: e.stats, venues: this.mini(e.fav), common: e.interests.filter((x) => this.profile.interests.includes(x)) }; }
-  private mineFull() { const v = this.venues.flatMap((x) => x.log).filter((c) => c.user_id === 'me'); return this.profile && { ...this.profile, common: [], venues: this.mini(this.profile.fav), stats: { checkins: v.length, rated: v.filter((c) => c.rating).length } }; }
+  private details(e: Extra) { return { gender: e.gender, job: e.job, intent: e.intent, interests: e.interests, prompts: e.prompts, since: e.since, stats: e.stats, venues: this.mini(e.fav), common: e.interests.filter((x) => this.profile.interests.includes(x)) }; }
+  private mineFull() { const v = this.venues.flatMap((x) => x.log).filter((c) => c.user_id === 'me'); return this.profile && { ...this.profile, gender: this.filters.show_gender ? this.filters.gender : null, common: [], venues: this.mini(this.profile.fav), stats: { checkins: v.length, rated: v.filter((c) => c.rating).length } }; }
   private near(p: (typeof people)[number]): Card {
     const c = this.checkin, venue = !!c?.venue_id && c.venue_id === p.venue, hood = !!c && p.hood;
     return { id: p.id, name: p.name, age: p.age, bio: p.bio, photos: p.photos, close: venue || hood, job: more[p.id]!.job, interests: more[p.id]!.interests, common: this.details(more[p.id]!).common,
@@ -100,7 +101,7 @@ export class Demo implements Backend {
     const until = () => new Date(Date.now() + 3 * 36e5).toISOString();
     const endVisit = () => { for (const v of this.venues) for (const c of v.log) if (c.user_id === 'me') c.until = 0; };
     switch (fn) {
-      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, checkin: this.checkin };
+      case 'me': return { id: 'me', profile: this.mineFull(), banned: false, moderator: false, hide_checkins: this.hide, filters: this.filters, checkin: this.checkin };
       case 'save_profile': {
         if (!a.p_photos?.length) fail('photo_required');
         const birth = this.profile?.birth_date ?? a.p_birth_date, t = new Date(), b = new Date(birth);
@@ -144,7 +145,7 @@ export class Demo implements Backend {
       case 'discover': {
         this.city();
         const rank = (c: Card) => (c.proximity === 'Aynı mekânda' ? 0 : c.close ? 1 : 2);
-        return people.filter((p) => !this.seen.has(p.id) && !this.blocked.has(p.id)).map((p) => this.near(p)).sort((x, y) => rank(x) - rank(y));
+        return people.filter((p) => !this.seen.has(p.id) && !this.blocked.has(p.id) && (!this.filters.want.length || this.filters.want.includes(more[p.id]!.gender!)) && p.age >= this.filters.age_min && p.age <= this.filters.age_max).map((p) => this.near(p)).sort((x, y) => rank(x) - rank(y));
       }
       case 'swipe': {
         this.city(); this.seen.add(a.p_to); if (a.p_like) this.liked.add(a.p_to);
@@ -191,6 +192,10 @@ export class Demo implements Backend {
         return { ...this.near(p), ...this.details(more[p.id]!), me: false, match_id: m?.id ?? null, liked: this.liked.has(p.id), can_like: !m };
       }
       case 'my_venues': return this.mini(this.venues.filter((v) => v.log.some((c) => c.user_id === 'me')).map((v) => v.id));
+      case 'save_filters': {
+        const sensitive = !!a.p_gender || a.p_want.length > 0; if (sensitive && !a.p_consent) fail('consent_required');
+        this.filters = { gender: a.p_gender, show_gender: !!a.p_gender && a.p_show_gender, want: a.p_want.length === 3 ? [] : a.p_want, age_min: a.p_age_min, age_max: a.p_age_max, consent: sensitive }; return this.rpc('me');
+      }
       case 'save_details': {
         if (a.p_prompts.some((x: any) => x.a.trim().length < 3)) fail('bad_answer');
         if (a.p_job.trim().length === 1) fail('bad_job');

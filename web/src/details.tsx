@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { textOf } from './errors';
-import { catText, INTENTS, INTERESTS, monthText, PROMPTS } from './lists';
+import { catText, GENDERS, INTENTS, INTERESTS, monthText, PROMPTS } from './lists';
 import type { Details, Me, MiniVenue } from './types';
 import { Button, useApp, useLoad } from './ui';
 
@@ -11,7 +11,7 @@ export const Chips = ({ list, common = [] }: { list: string[]; common?: string[]
 export function DetailsView({ d, name, onVenue }: { d: Details; name?: string; onVenue?(id: string): void }) {
   const n = d.common.length;
   return (<>
-    {d.intent && <p className="niyet"><span>Aradığı</span><b>{INTENTS[d.intent]}</b></p>}
+    {(d.intent || d.gender) && <p className="niyet">{d.gender && <b className="acik">{GENDERS[d.gender]}</b>}{d.intent && <><span>Aradığı</span><b>{INTENTS[d.intent]}</b></>}</p>}
     {d.prompts.map((p) => <figure className="soru" key={p.q}><figcaption>{PROMPTS[p.q]}</figcaption><blockquote>{p.a}</blockquote></figure>)}
     {d.interests.length > 0 && <section><h3 className="baslik">İlgi alanları</h3><Chips list={d.interests} common={d.common} />{n > 0 && <p className="ipucu">{name} ile {n} ortak ilginiz var.</p>}</section>}
     {d.venues.length > 0 && <section><h3 className="baslik">Favori mekânları</h3><ul className="liste">{d.venues.map((v) => <li key={v.id}>{onVenue ? <button type="button" onClick={() => onVenue(v.id)}><span className="orta"><b>{v.name}</b><small>{catText(v.category)}</small></span></button> : <div className="satir"><span className="orta"><b>{v.name}</b><small>{catText(v.category)}</small></span></div>}</li>)}</ul></section>}

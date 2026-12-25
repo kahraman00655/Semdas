@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { FiltersPage, filterText, isOpen } from './filters';
 import { INTERESTS } from './lists';
 import type { Card } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, ReportSheet, Sheet, useApp, useLoad } from './ui';
@@ -33,12 +34,19 @@ export function PersonCard({ c, onMenu, onOpen, style, className = '', ...drag }
 export function Discover() {
   const { call, toast, openChat, openPerson, me, go, api, tick } = useApp();
   const [cards, reload, setCards, failed] = useLoad<Card[]>(() => call('discover'), [me.checkin?.id, tick]);
-  const [passed, setPassed] = useState<Card | null>(null); const moved = useRef(false);
+  const [passed, setPassed] = useState<Card | null>(null); const [prefs, setPrefs] = useState(false); const f = me.filters!; const moved = useRef(false);
   const [dx, setDx] = useState(0); const [leaving, setLeaving] = useState(0); const [menu, setMenu] = useState(false);
   const [match, setMatch] = useState<{ card: Card; id: string } | null>(null);
   const start = useRef<{ x: number; y: number; on: boolean } | null>(null); const busy = useRef(false);
+  const undo = async () => {
+    const c = passed!; setPassed(null);
+    try { if (await call('undo_pass', { p_to: c.id })) setCards([c, ...(cards ?? []).filter((x) => x.id !== c.id)]); else toast('Artık geri alınamıyor.'); } catch (e: any) { toast(e.message); }
+  };
+  const bar = <div className="kesfet-ust"><button type="button" className="suzgec" onClick={() => setPrefs(true)} aria-label={`Keşfet tercihleri: ${filterText(f)}`}><Icon n="ayar" size={20} /><span>{filterText(f)}</span></button>
+    {passed && <button type="button" className="suzgec" onClick={() => undo()} aria-label={`${passed.name} için geçmeyi geri al`}><Icon n="geri-al" size={20} /><span>Geri al</span></button>}</div>;
+  const page = prefs && <FiltersPage onBack={() => setPrefs(false)} />;
   if (failed) return <Failed text={failed} onRetry={reload} />;
-  if (!cards) return <Loading />;
+  if (!cards) return <><Loading />{page}</>;
   const top = cards[0], next = cards[1];
 
   const decide = async (like: boolean) => {
@@ -52,10 +60,6 @@ export function Discover() {
     } catch (e: any) { toast(e.message); if (e.code === 'not_found') setCards(cards.slice(1)); }
     setDx(0); setLeaving(0); busy.current = false;
   };
-  const undo = async () => {
-    const c = passed!; setPassed(null);
-    try { if (await call('undo_pass', { p_to: c.id })) setCards([c, ...cards.filter((x) => x.id !== c.id)]); else toast('Artık geri alınamıyor.'); } catch (e: any) { toast(e.message); }
-  };
   const down = (e: React.PointerEvent) => { moved.current = false; if (!busy.current) start.current = { x: e.clientX, y: e.clientY, on: false }; };
   const move = (e: React.PointerEvent<HTMLElement>) => {
     const s = start.current; if (!s) return;
@@ -68,10 +72,11 @@ export function Discover() {
 
   return (
     <div className="kesfet">
+      {bar}
       {!top ? (
-        <Empty title="Şimdilik bu kadar" text={me.checkin ? 'Şehrinde yeni biri göründüğünde burada çıkacak.' : 'Bir yere check-in yap; aynı yerdeki kişiler en önde çıkar.'}>
-          {passed && <Button kind="ikincil" onClick={undo}><Icon n="geri-al" />{passed.name} geri gelsin</Button>}
-          {me.checkin ? <Button kind="ikincil" onClick={() => reload()}>Yeniden bak</Button> : <Button onClick={() => go('checkin')}>Check-in yap</Button>}
+        <Empty title="Şimdilik bu kadar" text={!isOpen(f) ? 'Tercihlerine uyan herkesi gördün. Tercihlerini genişletirsen daha çok kişi çıkar.' : me.checkin ? 'Şehrinde yeni biri göründüğünde burada çıkacak.' : 'Bir yere check-in yap; aynı yerdeki kişiler en önde çıkar.'}>
+          {!isOpen(f) && <Button onClick={() => setPrefs(true)}>Tercihleri değiştir</Button>}
+          {me.checkin ? <Button kind="ikincil" onClick={() => reload()}>Yeniden bak</Button> : <Button kind={isOpen(f) ? 'ana' : 'ikincil'} onClick={() => go('checkin')}>Check-in yap</Button>}
         </Empty>
       ) : (<>
         <div className="deste">
@@ -80,8 +85,9 @@ export function Discover() {
             className={start.current?.on ? '' : 'yumusak'} style={{ transform: `translateX(${x}px) rotate(${x / 26}deg)` }} />
           {Math.abs(x) > 30 && <span className={'karar ' + (x > 0 ? 'evet' : 'hayir')} style={{ opacity: Math.min(1, Math.abs(x) / 110) }}><Icon n={x > 0 ? 'kalp' : 'carpi'} size={46} fill={x > 0} /></span>}
         </div>
-        <div className={'kararlar' + (passed ? ' uc' : '')}>{passed && <button type="button" className="geri-al" aria-label={`${passed.name} için geçmeyi geri al`} onClick={undo}><Icon n="geri-al" /></button>}<Button kind="ikincil" onClick={() => decide(false)}><Icon n="carpi" />Geç</Button><Button kind="kirmizi" onClick={() => decide(true)}><Icon n="kalp" fill />Beğen</Button></div>
+        <div className="kararlar"><Button kind="ikincil" onClick={() => decide(false)}><Icon n="carpi" />Geç</Button><Button kind="kirmizi" onClick={() => decide(true)}><Icon n="kalp" fill />Beğen</Button></div>
       </>)}
+      {page}
       {menu && top && <PersonMenu id={top.id} name={top.name} onClose={() => setMenu(false)} onGone={() => setCards(cards.filter((c) => c.id !== top.id))} />}
       {match && <Sheet title="Eşleştiniz" onClose={() => setMatch(null)}>
         <div className="esles"><img src={api.photoUrl(me.profile!.photos[0])} alt="Sen" /><img src={api.photoUrl(match.card.photos[0])} alt={match.card.name} /></div>

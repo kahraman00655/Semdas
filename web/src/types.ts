@@ -1,10 +1,11 @@
 export type MiniVenue = { id: string; name: string; category: string };
-export type Details = { job: string | null; intent: string | null; interests: string[]; common: string[]; prompts: { q: string; a: string }[]; venues: MiniVenue[];
+export type Filters = { gender: string | null; show_gender: boolean; want: string[]; age_min: number; age_max: number; consent: boolean };
+export type Details = { gender: string | null; job: string | null; intent: string | null; interests: string[]; common: string[]; prompts: { q: string; a: string }[]; venues: MiniVenue[];
   since: string; stats: { checkins: number; rated: number } | null };
 export type Profile = { name: string; birth_date: string; age: number; bio: string; photos: string[] } & Details;
 export type Checkin = { id: string; kind: 'venue' | 'neighborhood'; venue_id: string | null; name: string; expires_at: string };
 export type Me = {
-  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; checkin?: Checkin | null;
+  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; filters?: Filters; checkin?: Checkin | null;
 };
 export type Place = { in_city: boolean; city: string | null; neighborhood: string | null; district: string | null };
 export type Venue = {

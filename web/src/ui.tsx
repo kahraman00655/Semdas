@@ -28,6 +28,7 @@ const PATHS: Record<string, React.ReactNode> = {
   nokta: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
   arti: <path d="M12 5v14M5 12h14" />,
   ara: <><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>,
+  ayar: <path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5" />,
   'geri-al': <path d="M9 7H15a5 5 0 0 1 0 10H7M9 7l3.5-3.5M9 7l3.5 3.5" />,
   sehir: <path d="M3 21h18M5 21V9l5-3v15M10 21V11h9v10M13 14.5h3M13 18h3" />,
   kamera: <><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,

@@ -28,7 +28,7 @@ Depoda **Settings > Secrets and variables > Actions**:
 `main` dalına her gönderimde **Actions > Android derlemesi** bir deneme APK'sı üretir. Sunucu ayarı yoksa APK deneme modunda açılır.
 
 ### 5. Yasal metinler
-`docs/*.html` içindeki `{{GELISTIRICI}}`, `{{EPOSTA}}`, `{{TARIH}}`, `{{SUNUCU_BOLGESI}}` alanlarını doldur. Metinler taslaktır; yayından önce KVKK bilen bir avukata göster (özellikle verinin yurt dışındaki sunucuda tutulması). `docs/` klasörünü herkese açık bir adreste yayınla (GitHub Pages olur; ücretsiz planda depo herkese açık olmalı).
+`docs/*.html` içindeki `{{GELISTIRICI}}`, `{{EPOSTA}}`, `{{TARIH}}`, `{{SUNUCU_BOLGESI}}` alanlarını doldur. Metinler taslaktır; yayından önce KVKK bilen bir avukata göster (özellikle verinin yurt dışındaki sunucuda tutulması ve cinsiyet/tercih bilgisi için alınan açık rıza). `docs/` klasörünü herkese açık bir adreste yayınla (GitHub Pages olur; ücretsiz planda depo herkese açık olmalı).
 
 ### 6. Play Store paketi
 Yükleme anahtarı üret, güvenli bir yerde yedekle:
@@ -60,6 +60,7 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Şehir sohbeti | O an şehirde olanlar; mesaj 24 saat kalır; dakikada 6, günde 150 mesaj; bağlantı, telefon ve IBAN engelli |
 | Etiketleme | Mesaj başına 3 kişi; yalnızca odada yazmış ya da eşleştiğin, şehirdeki kişiler |
 | Profil görme | Aynı şehirdekiler ve eşleştiğin kişiler |
+| Keşfet tercihleri | Cinsiyet ve yaş aralığı iki taraflı uygulanır; cinsiyet/tercih açık rıza olmadan kaydedilmez, kimseye gösterilmez |
 | Geçmeyi geri alma | 10 dakika içinde |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
 

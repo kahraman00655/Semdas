@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { textOf } from './errors';
 import { DetailsForm, missing } from './details';
+import { FiltersPage, filterText } from './filters';
 import { ProfileForm } from './profile-form';
 import type { Report } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, Page, reasonText, useApp, useLoad } from './ui';
@@ -28,12 +29,14 @@ export function MeScreen() {
       <ul className="liste ayarlar">
         <li><label><span className="orta"><b>Check-in’lerimi gizle</b><small>Açıkken kimse seni “aynı mekânda” ya da mekân sayfalarında görmez.</small></span>
           <input type="checkbox" role="switch" checked={!!me.hide_checkins} onChange={async (e) => { const on = e.target.checked; setMe({ ...me, hide_checkins: on }); try { await call('set_hide_checkins', { p_hide: on }); } catch (x) { setMe({ ...me, hide_checkins: !on }); toast(textOf(x)); } }} /></label></li>
+        {me.filters && <li><button type="button" onClick={() => setView('tercih')}><span className="orta"><b>Keşfet tercihleri</b><small>{filterText(me.filters)}</small></span><Icon n="ileri" size={18} /></button></li>}
         {me.moderator && <Row to="moderasyon"><b>Şikayetleri incele</b></Row>}
         <Row to="engel"><b>Engellediklerim</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
       </ul>
       {view === 'duzenle' && <Page title="Profili düzenle" onBack={() => setView('')}><div className="ic"><ProfileForm api={api} me={me} onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
+      {view === 'tercih' && <FiltersPage onBack={() => setView('')} />}
       {view === 'ayrinti' && <Page title="Profil ayrıntıları" onBack={() => setView('')}><div className="ic"><DetailsForm onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
       {view in LEGAL && <Legal page={view} onBack={() => setView('')} />}
       {view === 'engel' && <Blocked onBack={() => setView('')} />}

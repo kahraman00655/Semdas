@@ -5,6 +5,8 @@ export const INTERESTS: Record<string, string> = {
   kitap: 'Kitap', yemek: 'Yemek yapmak', tatli: 'Tatlı', sokak: 'Sokak lezzetleri', oyun: 'Video oyunu', kutuoyunu: 'Kutu oyunu', satranc: 'Satranç', resim: 'Resim',
   seramik: 'Seramik', dans: 'Dans', kedi: 'Kediler', kopek: 'Köpekler', dil: 'Yeni dil', muze: 'Müze', gonullu: 'Gönüllülük', motosiklet: 'Motosiklet',
 };
+export const GENDERS: Record<string, string> = { kadin: 'Kadın', erkek: 'Erkek', diger: 'Diğer' };
+export const WANTS: Record<string, string> = { kadin: 'Kadınlar', erkek: 'Erkekler', diger: 'Diğer' };
 export const INTENTS: Record<string, string> = { arkadas: 'Yeni arkadaşlar', sohbet: 'Sohbet', etkinlik: 'Etkinlik arkadaşı', iliski: 'Ciddi ilişki', bakalim: 'Zaman gösterir' };
 export const PROMPTS: Record<string, string> = {
   pazar: 'Pazar günüm şöyle geçer', kose: 'Bu şehirde en sevdiğim köşe', sor: 'Bana şunu sor', guldur: 'Beni en çok güldüren şey', kesif: 'Son keşfettiğim yer', onsuz: 'Onsuz yapamam',

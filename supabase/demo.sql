@@ -56,6 +56,9 @@ update private.profiles p set job = x.job, intent = x.intent, interests = x.inte
     ('Can', 'Öğretmen', 'arkadas', array['kutuoyunu','satranc','kosu','dil'], '[{"q":"sor","a":"Hangi kutu oyununu getireyim diye."}]')
   ) x(name, job, intent, interests, prompts)
  where p.name = x.name and p.interests = '{}' and exists (select 1 from private.presence s join private.cities c on c.id = s.city_id where s.user_id = p.id and c.is_demo);
+update private.profiles p set gender = x.g, show_gender = true, filter_consent_at = now()
+  from (values ('Defne','kadin'),('Emre','erkek'),('Selin','kadin'),('Kerem','erkek'),('Zeynep','kadin'),('Can','erkek')) x(name, g)
+ where p.name = x.name and p.gender is null and exists (select 1 from private.presence s join private.cities c on c.id = s.city_id where s.user_id = p.id and c.is_demo);
 insert into private.favorite_venues (user_id, venue_id, position)
   select c.user_id, c.venue_id, 1 from private.checkins c join private.cities t on t.id = c.city_id where t.is_demo and c.venue_id is not null on conflict do nothing;
 

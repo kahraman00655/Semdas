@@ -490,3 +490,37 @@ test('profil ayrıntıları: sınırlar, yalnızca gidilen mekân favori olur, o
   await rpc(mod, 'mod_resolve', '$1,$2', [r.id, 'remove']);
   expect((await rpc(a, 'me')).profile).toMatchObject({ job: null, prompts: [] });
 });
+
+test('keşfet tercihleri: iki taraflı çalışır, tercih sızmaz, açık rıza olmadan kaydedilmez', async () => {
+  await sql(`delete from auth.users where email like 'u%'`);
+  const year = (age: number) => `${new Date().getFullYear() - age}-01-01`;
+  const mk = (n: string, age: number) => user(n, CAFE, year(age));
+  const set = (u: string, g: string | null, want: string[] = [], min = 18, max = 99, ok = true, show = false) =>
+    rpc(u, 'save_filters', '$1,$2,$3::text[],$4,$5,$6', [g, show, `{${want.join(',')}}`, min, max, ok]);
+  const sees = async (u: string) => (await rpc(u, 'discover')).map((c: any) => c.name).sort();
+  const ayse = await mk('TAyşe', 25), burak = await mk('TBurak', 30), ceren = await mk('TCeren', 40), belirsiz = await mk('TBelirsiz', 28);
+  expect((await rpc(ayse, 'me')).filters).toEqual({ gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false });
+  expect(await sees(ayse)).toEqual(['TBelirsiz', 'TBurak', 'TCeren']);              // varsayılan: herkes herkesi görür
+  expect(await code(set(ayse, 'kadin', ['erkek'], 18, 99, false))).toBe('consent_required');
+  expect(await code(set(ayse, null, [], 20, 35, false))).toBe('OK');                // yalnız yaş aralığı rıza istemez
+  expect(await sees(ayse)).toEqual(['TBelirsiz', 'TBurak']);
+  expect(await sees(ceren)).not.toContain('TAyşe');                                 // Ayşe 40 yaşı istemediği için Ceren de onu görmez
+  await set(ayse, 'kadin', ['erkek']); await set(burak, 'erkek', ['kadin']); await set(ceren, 'kadin', ['kadin']);
+  expect([await sees(ayse), await sees(burak), await sees(ceren), await sees(belirsiz)]).toEqual([['TBurak'], ['TAyşe'], [], []]);
+  await set(burak, 'erkek', ['kadin'], 26, 40);
+  expect([await sees(ayse), await sees(burak)]).toEqual([[], []]);                  // Ayşe 25: aralığın dışında
+  await set(burak, 'erkek', ['kadin'], 25, 25); expect(await sees(burak)).toEqual(['TAyşe']);  // sınırlar dahil
+  await set(belirsiz, null, []); await set(ayse, 'kadin', ['kadin', 'erkek', 'diger']);
+  expect((await rpc(ayse, 'me')).filters.want).toEqual([]);                         // üçü birden = herkes
+  expect(await sees(ayse)).toContain('TBelirsiz');
+  // tercih hiçbir yerden okunamaz; cinsiyet yalnızca istenirse görünür
+  const p = await rpc(ayse, 'person', '$1', [burak]);
+  expect(p.gender).toBe(null); expect(JSON.stringify([p, await rpc(ayse, 'discover')])).not.toMatch(/want|age_min|age_max|filter/);
+  await set(burak, 'erkek', ['kadin'], 25, 25, true, true); expect((await rpc(ayse, 'person', '$1', [burak])).gender).toBe('erkek');
+  // geri alınca iz kalmaz
+  await set(burak, null, [], 18, 99, false);
+  expect((await rpc(burak, 'me')).filters).toEqual({ gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false });
+  expect((await sql(`select filter_consent_at from private.profiles where id = $1`, [burak]))[0].filter_consent_at).toBe(null);
+  for (const [a, e] of [[[null, [], 17, 30], 'bad_ages'], [[null, [], 40, 30], 'bad_ages'], [[null, [], 18, 100], 'bad_ages'], [['uzaylı', []], 'bad_details'], [['kadin', ['uzaylı']], 'bad_details'], [['kadin', ['kadin', 'kadin']], 'bad_details']] as any)
+    expect([a, await code(set(ayse, a[0], a[1], a[2], a[3]))]).toEqual([a, e]);
+});
