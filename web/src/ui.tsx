@@ -33,6 +33,9 @@ const PATHS: Record<string, React.ReactNode> = {
   sehir: <path d="M3 21h18M5 21V9l5-3v15M10 21V11h9v10M13 14.5h3M13 18h3" />,
   kamera: <><path d="M4 7h4l1.5-2.5h5L16 7h4v12H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   gonder: <path d="M4 12l16-7-5 15-3-6z" />,
+  not: <path d="M4 20l1-4.5L16.5 4l3.500 3.5L8.500 19z" />,
+  takvim: <><rect x="4" y="5.5" width="16" height="15" rx="2" /><path d="M4 10h16M8.500 3v4M15.500 3v4" /></>,
+  yer: <path d="M6 4h12v17l-6-4.500L6 21z" />,
   kilit: <><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export const Icon = ({ n, size = 24, fill }: { n: string; size?: number; fill?: boolean }) => (

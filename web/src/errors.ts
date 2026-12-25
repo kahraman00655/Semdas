@@ -26,6 +26,8 @@ const TEXT: Record<string, string> = {
   not_found: 'Bu içerik artık yok.', no_match: 'Bu sohbet kapanmış.', bad_message: 'Mesaj 1-1000 karakter olmalı.',
   bad_city_message: 'Mesaj 1-300 karakter olmalı.', no_contact: 'Şehir sohbetinde bağlantı, telefon ya da IBAN paylaşılamaz.',
   too_many_mentions: 'Bir mesajda en fazla 3 kişiyi etiketleyebilirsin.',
+  bad_note: 'Not en fazla 140 karakter olabilir.', too_late: 'Bunun için süre geçti.', bad_time: 'Buluşma şu andan sonra ve 30 gün içinde olmalı.',
+  too_many_meetups: 'Yanıt bekleyen 3 önerin var. Önce onları beklemelisin.', bad_status: 'Plan 2-80 karakter olmalı.', no_contact_status: 'Planına bağlantı, telefon ya da IBAN yazamazsın.',
   duplicate: 'Bu mesajı az önce yazdın.',
   bad_comment: 'Yorum en fazla 280 karakter olabilir.', too_many_photos: 'En fazla 3 fotoğraf ekleyebilirsin.',
   bad_category: 'Bir tür seç.', image: 'Bu dosya açılamadı. JPEG ya da PNG bir fotoğraf seç.',

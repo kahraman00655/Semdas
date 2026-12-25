@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { AppError } from './errors';
 import type { Fix } from './types';
 
-type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; bars(darkStatus: boolean, darkNav: boolean): void };
+type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; bars(darkStatus: boolean, darkNav: boolean): void;
+  share?(text: string): void; buzz?(kind: string): void; saveFile?(name: string, text: string): void };
 const bridge: Bridge | undefined = (window as any).SemtdasNative;
 export const isAndroid = !!bridge;
 
@@ -32,6 +33,19 @@ export async function locate(): Promise<Fix> {
 }
 export const openSettings = (what: 'app' | 'location') => (what === 'app' ? bridge?.openAppSettings() : bridge?.openLocationSettings());
 
+/** Telefonun paylaş menüsü; tarayıcıda yoksa metni kopyalar. */
+export async function share(text: string): Promise<'shared' | 'copied' | 'failed'> {
+  if (bridge?.share) { bridge.share(text); return 'shared'; }
+  try { if (navigator.share) { await navigator.share({ text }); return 'shared'; } } catch (e: any) { if (e?.name === 'AbortError') return 'shared'; }
+  try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
+}
+/** Kısa dokunsal geri bildirim. Telefonun "dokunma titreşimi" ayarı kapalıysa titremez. */
+export const buzz = (kind: 'tik' | 'onay' | 'kutla') => bridge?.buzz?.(kind);
+export async function saveFile(name: string, text: string): Promise<'saved' | 'copied' | 'failed'> {
+  if (bridge?.saveFile) { bridge.saveFile(name, text); return 'saved'; }
+  try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
+}
+
 // Android geri tuşu: en üstte açık olan şeyi kapatır. Hiçbir şey açık değilse uygulamadan çıkılır.
 const backStack: (() => void)[] = [];
 (window as any).__semtdasBack = () => { const top = backStack.at(-1); top?.(); return top ? '1' : '0'; };
@@ -47,9 +61,10 @@ export function useBack(handler: () => void) {
 if (bridge) {
   let was = '';
   new MutationObserver(() => {
-    const dark = !!document.querySelector('.sayfa') || !document.querySelector('.tabela:not(.aktif), .karsilama, .demo');
-    const nav = !document.querySelector('.karsilama');
+    const night = document.documentElement.dataset.tema === 'koyu', page = !!document.querySelector('.sayfa');
+    const dark = night ? !page && !document.querySelector('.demo') && !!document.querySelector('.tabela.aktif') : page || !document.querySelector('.tabela:not(.aktif), .karsilama, .demo');
+    const nav = !night && !document.querySelector('.karsilama');
     if (was !== `${dark}${nav}`) { was = `${dark}${nav}`; bridge.bars(dark, nav); }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tema'] });
 }
 if (!isAndroid) addEventListener('keydown', (e) => { if (e.key === 'Escape') backStack.at(-1)?.(); });

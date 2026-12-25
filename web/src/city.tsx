@@ -38,8 +38,10 @@ export function CityChat({ matches, onBack, onSeen }: { matches: Match[]; onBack
     poll(); return () => { on = false; clearTimeout(t); };
   }, [tick]);
   // Kullanıcı eski mesajları okuyorsa yeni mesaj gelince aşağı atlatma.
-  useEffect(() => { const s = box.current?.parentElement; if (s && stick.current) s.scrollTop = s.scrollHeight; }, [log]);
-  useEffect(() => { const s = box.current?.parentElement; if (!s) return; const f = () => { stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80; }; s.addEventListener('scroll', f); return () => s.removeEventListener('scroll', f); }, [!log]);
+  const [fresh, setFresh] = useState(0); const count = useRef(0);
+  const down = () => { const s = box.current?.parentElement; if (s) s.scrollTop = s.scrollHeight; setFresh(0); };
+  useEffect(() => { const n = log?.length ?? 0; if (stick.current) down(); else if (count.current && n > count.current) setFresh((f) => f + n - count.current); count.current = n; }, [log]);
+  useEffect(() => { const s = box.current?.parentElement; if (!s) return; const f = () => { stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80; if (stick.current) setFresh(0); }; s.addEventListener('scroll', f); return () => s.removeEventListener('scroll', f); }, [!log]);
 
   // Etiketlenebilecekler: odada yazanlar (en yeni önce) ve eşleştiklerin.
   const people = useMemo(() => {
@@ -53,13 +55,13 @@ export function CityChat({ matches, onBack, onSeen }: { matches: Match[]; onBack
   const remove = async (id: number) => { try { await call('delete_city_message', { p_id: id }); setLog((l) => (l ?? []).filter((x) => x.id !== id)); toast('Mesajın silindi.'); } catch (e) { toast(textOf(e)); } };
 
   return (
-    <Page title={`${place?.city ?? 'Şehir'} sohbeti`} onBack={onBack} foot={<Composer max={300} onSend={send} people={people} tag={tag} />}>
+    <Page title={`${place?.city ?? 'Şehir'} sohbeti`} onBack={onBack} foot={<>{fresh > 0 && <button type="button" className="yeni-mesaj" onClick={down}>{fresh} yeni mesaj</button>}<Composer max={300} onSend={send} people={people} tag={tag} /></>}>
       {!log ? <Loading /> : <div className="mesajlar sehir" role="log" aria-label="Şehir sohbeti" ref={box}>
         <p className="oda-notu">Bu oda herkese açık. Adres ve telefon paylaşma. Mesajlar 24 saat sonra silinir.</p>
         {!log.length && <Empty title="Oda şu an sessiz" text="İlk mesajı sen yaz." />}
         {log.map((g, i) => { const same = log[i - 1]?.user_id === g.user_id; return (
           <div key={g.id} className={'oda-satir' + (g.mine ? ' ben-yazdim' : '') + (same ? ' devam' : '') + (g.to_me ? ' bana' : '')}>
-            {!g.mine && <button type="button" className="oda-foto" tabIndex={same ? -1 : 0} aria-hidden={same} aria-label={`${g.name}, profilini gör`} onClick={() => openPerson(g.user_id)}>{!same && (g.photo ? <img src={api.photoUrl(g.photo)} alt="" /> : <span />)}</button>}
+            {!g.mine && (same ? <span className="oda-foto" /> : <button type="button" className="oda-foto" aria-label={`${g.name}, profilini gör`} onClick={() => openPerson(g.user_id)}>{g.photo ? <img src={api.photoUrl(g.photo, true)} alt="" loading="lazy" /> : <span />}</button>)}
             <div className={'balon' + (g.mine ? ' ben' : '')}>{!g.mine && !same && <button type="button" className="kisi-adi" onClick={() => openPerson(g.user_id)}>{g.name}, {g.age}</button>}<Body g={g} onPerson={openPerson} />
               <small>{time(g.at)}{!g.mine && <button type="button" className="bag" onClick={() => reply(g)}>Yanıtla</button>}<button type="button" className="bag" onClick={() => (g.mine ? remove(g.id) : setReport(g.id))}>{g.mine ? 'Sil' : 'Şikayet et'}</button></small></div>
           </div>); })}
