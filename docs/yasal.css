@@ -4,3 +4,4 @@ main{max-width:680px;margin:0 auto;padding:22px 20px 60px}
 h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:19px;margin:28px 0 6px}
 p,ul{margin:0 0 12px}ul{padding-left:20px}li{margin-bottom:5px}a{color:#14327f}
 .tarih{color:#525c78}
+:root[data-tema=koyu]{color-scheme:dark}:root[data-tema=koyu] body{background:#0e1424;color:#eef1f8}:root[data-tema=koyu] a{color:#a9c0ff}:root[data-tema=koyu] .tarih{color:#a7b0ca}

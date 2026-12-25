@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ açılış ekranı: tabela rengi zemin, üstünde uygulama simgesi. -->
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/mavi</item>
+        <item name="android:colorPrimary">@color/mavi</item>
+        <item name="android:windowSplashScreenBackground">@color/mavi</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_on</item>
+    </style>
+</resources>
