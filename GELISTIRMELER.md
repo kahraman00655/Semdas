@@ -72,7 +72,8 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 47. **Eski telefonlar.** Sistem tarayıcısı (WebView) çok eskiyse boş ekran yerine ne yapılacağı yazar ve güncelleme düğmesi çıkar.
 48. **Verilerimi indir güvenli.** Kayıt yeri seçilirken uygulama yeniden başlarsa boş dosya kalmaz.
 49. **Yeniden deneme her yerde güvenli.** Yanıtı kaybolan check-in, şehir mesajı, buluşma önerisi ve soru iki kez yazılmaz.
-50. **Küçük düzeltmeler.** Yarım ekranda "Burada Semtdaş yok" sayfası kayar; internetsiz açılan sohbette "Önceki mesajlar" düğmesi kaybolmaz.
+50. **Küçük ekran.** 320 piksellik telefonda ve bölünmüş ekranda "Beğen" ve "Geç" düğmeleri menünün arkasında kalıyordu; artık görünüyor ya da kaydırarak ulaşılıyor. Ekran taraması bu tür ulaşılamayan düğmeleri de arıyor.
+51. **Küçük düzeltmeler.** Yarım ekranda "Burada Semtdaş yok" sayfası kayar; internetsiz açılan sohbette "Önceki mesajlar" düğmesi kaybolmaz.
 
 `tests/yavas.py` bu koşulların hepsini gerçek sunucu kurallarıyla dener. 320, 360 ve 412 piksel genişlik ile yarım ekran yüksekliği tarandı.
 

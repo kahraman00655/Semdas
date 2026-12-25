@@ -8,11 +8,13 @@ TOP,BOT=28,48
 CHECK=r"""([t,b])=>{const H=innerHeight,W=innerWidth,out=[];const pages=[...document.querySelectorAll('.sayfa')];const sheet=[...document.querySelectorAll('.cekmece')].at(-1);const top=sheet||pages.at(-1)||document.querySelector('.app');
 const name=e=>(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,28);
 const seen=e=>{const r=e.getBoundingClientRect();if(!r.width||!r.height||r.bottom<=0||r.top>=H||r.right<=0||r.left>=W)return null;const at=document.elementFromPoint(Math.min(W-1,Math.max(0,r.left+r.width/2)),Math.min(H-1,Math.max(0,r.top+r.height/2)));return at&&(e.contains(at)||at.contains(e))?r:null};
-for(const e of top.querySelectorAll('button,h1,h2,input,textarea,select,a,p,b,small')){const r=seen(e);if(!r)continue;const s=e.closest('.kaydir,.cekmece,.form.tam,.karsilama,.izin');
+for(const e of top.querySelectorAll('button,h1,h2,input,textarea,select,a,p,b,small')){const r=seen(e);if(!r)continue;const s=e.closest('.kaydir,.cekmece,.form.tam,.karsilama,.izin,.kilitli');
  if(r.top<t-.5&&!s)out.push('ÜST '+name(e));if(r.bottom>H-b+.5&&!s)out.push('ALT '+name(e));
  if((r.right>W+1||r.left<-1)&&!e.closest('.kaydirmali,.serit,.galeri-serit,.kart,.cipler.tek,.gizli-yazi'))out.push('YAN '+name(e));
  if(e.tagName=='BUTTON'){if(!name(e))out.push('ADSIZ düğme '+e.className);if(Math.min(r.width,r.height)<40&&!e.closest('p,small,.balon,.uyari')&&!e.classList.contains('bag')&&!e.classList.contains('kisi-adi'))out.push('KÜÇÜK '+name(e)+' '+Math.round(r.width)+'x'+Math.round(r.height))}}
-for(const s of top.querySelectorAll('.kaydir')){if(s.scrollHeight<=s.clientHeight+1)continue;const o=s.scrollTop;s.scrollTop=1e6;const l=[...s.querySelectorAll('button,p,input')].filter(x=>x.getClientRects().length).at(-1);if(l&&l.getBoundingClientRect().bottom>H-b+.5)out.push('DİP '+name(l));s.scrollTop=o}
+// Bir kutunun kenarında kesilen ve kaydırarak da ulaşılamayan düğme
+for(const e of top.querySelectorAll('button')){const r=e.getBoundingClientRect();if(!r.width||e.closest('.arkada,.haber'))continue;let clip=H-b,ok=false,abs=getComputedStyle(e).position=='absolute';for(let p=e.parentElement;p;p=p.parentElement){const c=getComputedStyle(p),o=c.overflowY;if(abs&&c.position=='static')continue;abs=c.position=='absolute';if(/auto|scroll/.test(o)&&p.scrollHeight>p.clientHeight){ok=true;break}if(o!='visible')clip=Math.min(clip,p.getBoundingClientRect().bottom)}if(!ok&&r.top+r.height/2>clip)out.push('ULAŞILMAZ '+name(e))}
+for(const s of top.querySelectorAll('.kaydir,.kilitli')){if(s.scrollHeight<=s.clientHeight+1)continue;const o=s.scrollTop;s.scrollTop=1e6;const l=[...s.querySelectorAll('button,p,input')].filter(x=>x.getClientRects().length).at(-1);if(l&&l.getBoundingClientRect().bottom>H-b+.5)out.push('DİP '+name(l));s.scrollTop=o}
 if(document.documentElement.scrollWidth>W)out.push('YATAY TAŞMA');
 // Kontrast: yazının gerçek zemini bulunur; fotoğrafın üstündekiler atlanır.
 const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});const rgb=x=>{c.clearRect(0,0,1,1);c.fillStyle=x;c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255]};

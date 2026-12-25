@@ -20,7 +20,7 @@ export function PersonPage({ id, onBack }: { id: string; onBack(): void }) {
     setBusy(true); setMenu('');
     try {
       const r = await call<{ matched: boolean; match_id: string }>('swipe', { p_to: id, p_like: true, p_note: note ?? null }); changed(); buzz(r.matched ? 'kutla' : 'tik');
-      if (r.matched) { toast(`${p!.name} ile eşleştiniz.`); openChat(r.match_id); return; }
+      if (r.matched) { openChat(r.match_id); return; }   // Sohbetin başında "eşleştiniz" yazar, ayrıca bildirim gerekmez.
       setP({ ...p!, liked: true }); toast(note ? 'Notun kaydedildi. O da beğenirse ulaşır.' : 'Beğendin. O da beğenirse sohbet açılır.');
     } catch (e) { toast(textOf(e)); }
     setBusy(false);
