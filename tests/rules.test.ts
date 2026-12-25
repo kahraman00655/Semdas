@@ -182,7 +182,8 @@ test('keşfet: aynı mekân, sonra aynı mahalle, sonra diğerleri; koordinat ve
   await venueIn(me, cafe, CAFE); await venueIn(same, cafe, CAFE); await hood(hoodie, [39.052, 30.053]);
   const cards = await rpc(me, 'discover');
   expect(cards.map((c: any) => [c.name, c.proximity])).toEqual([['Masada', 'Aynı mekânda'], ['Komşu', 'Aynı mahallede'], ['Uzak', '10 km\'den uzak']]);
-  const raw = JSON.stringify([cards, await rpc(me, 'venue', '$1', [cafe]), await rpc(me, 'matches')]);
+  const place = await rpc(me, 'venue', '$1', [cafe]); expect([place.lat, place.lon]).toEqual(CAFE); delete place.lat; delete place.lon;  // mekânın kendi, herkese açık yeri
+  const raw = JSON.stringify([cards, place, await rpc(me, 'matches')]);
   for (const leak of ['"lat"', '"lon"', 'birth', '1995', '39.', '30.0']) expect(raw).not.toContain(leak);
   await swipe(me, far, false);
   expect((await rpc(me, 'discover')).length).toBe(2);
@@ -629,6 +630,45 @@ test('mekân süzgeci, kaydetme, geçmiş, silme, sayaçlar ve veri dökümü', 
   expect(JSON.stringify(dump)).not.toContain('KayıtB');
   expect(await rpc(a, 'delete_checkin', '$1', [h[1].id])).toEqual([`${a}/gecmisfoto1.jpg`]);
   expect((await rpc(a, 'venue', '$1', [cafe])).rating_count).toBe(1);
+});
+
+test('soru oyunu: cevaplar ikisi de yazınca açılır, bir kez yazılır, liste haber verir', async () => {
+  const a = await user('Soran', CAFE), b = await user('Yanıtlayan', CAFE), c = await user('Yabancı', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
+  const ask = (u: string, q: string, x: string) => rpc(u, 'ask_question', '$1,$2,$3', [m, q, x]), ans = (u: string, id: number, x: string) => rpc(u, 'answer_question', '$1,$2', [id, x]);
+  expect(await code(ask(a, 'Kısa', 'x'))).toBe('bad_question'); expect(await code(ask(a, 'Deniz mi, dağ mı?', ' '))).toBe('bad_answer'); expect(await code(ask(c, 'Deniz mi, dağ mı?', 'Dağ'))).toBe('no_match');
+  const g = await ask(a, 'Deniz mi, dağ mı?', 'Deniz'); expect(g.question).toEqual({ mine: 'Deniz', theirs: null, answered: false });
+  expect(await code(ask(a, 'Kahve mi, çay mı?', 'Çay'))).toBe('question_open');
+  const [seen] = await rpc(b, 'messages', '$1', [m]); expect(seen.question).toEqual({ mine: null, theirs: null, answered: true }); expect(JSON.stringify([seen, await rpc(b, 'matches')])).not.toContain('"Deniz"');
+  expect(await code(ans(a, g.id, 'Dağ'))).toBe('not_found'); expect(await code(ans(c, g.id, 'Dağ'))).toBe('no_match'); await rpc(a, 'messages', '$1', [m]);
+  expect((await rpc(a, 'matches'))[0]).toMatchObject({ my_turn: false, news: false });
+  expect((await ans(b, g.id, 'Dağ')).question).toEqual({ mine: 'Dağ', theirs: 'Deniz', answered: true }); expect(await code(ans(b, g.id, 'Deniz'))).toBe('not_found');
+  const row = (await rpc(a, 'matches'))[0]; expect(row).toMatchObject({ my_turn: true, news: true, unread: 0 }); expect(row.last.body).toBe('Cevaplar açıldı: Deniz mi, dağ mı?');
+  const [now] = await rpc(a, 'messages', '$1,$2', [m, g.rev]); expect(now.question.theirs).toBe('Dağ'); expect((await rpc(a, 'matches'))[0].news).toBe(false);
+  await rpc(a, 'report', '$1,$2,$3', ['message', String(g.id), 'taciz']); const [{ evidence: ev, target_user: who }] = await sql(`select evidence, target_user from private.reports where kind = 'message' and target_id = $1`, [String(g.id)]);
+  expect(who).toBe(b); expect(ev.body).toBe('Soru: Deniz mi, dağ mı? / Cevap: Dağ'); expect(JSON.stringify(await rpc(b, 'export_me'))).toContain('Dağ');
+  await ask(a, 'Kahve mi, çay mı?', 'Çay');
+});
+
+test('fotoğraf onayı: moderatör yoksa kapalı, poz taze olmalı, yeni fotoğraf rozeti düşürür', async () => {
+  const a = await user('Onaylı', CAFE), mod = await user('Bakan', CAFE), x = await user('Gören', CAFE); const path = `${a}/onaycekimi1.jpg`;
+  await sql('delete from private.moderators'); expect((await rpc(a, 'me')).verify).toEqual({ open: false, status: null }); expect(await code(rpc(a, 'start_verification'))).toBe('not_found');
+  await sql('insert into private.moderators values ($1)', [mod]); expect(await code(rpc(a, 'submit_verification', '$1', [path]))).toBe('too_late');
+  expect((await rpc(a, 'start_verification')).gesture).toBeWithin(0, 6); expect(await code(rpc(a, 'submit_verification', '$1', [`${x}/onaycekimi1.jpg`]))).toBe('bad_photos');
+  await sql(`update private.verifications set created_at = now() - interval '16 minutes' where user_id = $1`, [a]); expect(await code(rpc(a, 'submit_verification', '$1', [path]))).toBe('too_late');
+  await rpc(a, 'start_verification'); await rpc(a, 'submit_verification', '$1', [path]); expect((await rpc(a, 'me')).verify.status).toBe('pending'); expect(await code(rpc(a, 'start_verification'))).toBe('not_found');
+  expect(await code(rpc(a, 'mod_verifications'))).toBe('forbidden'); expect(await code(rpc(a, 'mod_verify', '$1,$2', [a, true]))).toBe('forbidden');
+  expect((await rpc(mod, 'mod_verifications'))[0]).toMatchObject({ user_id: a, path, photos: [`${a}/profilfoto1.jpg`] });
+  expect((await rpc(x, 'person', '$1', [a])).verified).toBe(false); expect(await rpc(mod, 'mod_verify', '$1,$2', [a, true])).toEqual([path]);
+  expect((await rpc(x, 'person', '$1', [a])).verified).toBe(true); expect((await rpc(x, 'discover')).find((c: any) => c.id === a).verified).toBe(true); expect((await sql('select path from private.verifications where user_id = $1', [a]))[0].path).toBeNull();
+  await rpc(a, 'save_profile', '$1,$2,$3,$4::text[],$5', ['Onaylı', '1995-05-05', 'Kahve severim.', `{${a}/profilfoto1.jpg,${a}/baskabiri22.jpg}`, true]);
+  expect((await rpc(x, 'person', '$1', [a])).verified).toBe(false); expect((await rpc(a, 'me')).verify.status).toBe('stale');
+  for (let i = 0; i < 4; i++) await code(rpc(a, 'start_verification')); expect(await code(rpc(a, 'start_verification'))).toBe('rate_limit');
+});
+
+test('keşfet: eşit yakınlıkta seni beğenen önce gelir ama işaretlenmez', async () => {
+  await sql(`delete from auth.users where email like 'u%'`);
+  const me = await user('Ben', CAFE), eski = await user('Beğenen', CAFE), yeni = await user('Yeni', CAFE); await swipe(eski, me, true);
+  const cards = await rpc(me, 'discover'); expect(cards.map((c: any) => c.id)).toEqual([eski, yeni]); expect(Object.keys(cards[0]).sort()).toEqual(Object.keys(cards[1]).sort()); expect(JSON.stringify(cards)).not.toContain('liked');
 });
 
 test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
