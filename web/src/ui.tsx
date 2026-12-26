@@ -142,7 +142,7 @@ export function Confirm({ title, text, action, onYes, onClose }: { title: string
   );
 }
 
-const REASONS: [string, string][] = [['taciz', 'Taciz ya da tehdit'], ['cinsel', 'Cinsel içerik'], ['yas', '18 yaşından küçük görünüyor'], ['sahte', 'Sahte profil ya da dolandırıcılık'], ['nefret', 'Nefret söylemi'], ['spam', 'Reklam ya da spam'], ['diger', 'Başka bir sorun']];
+const REASONS: [string, string][] = [['taciz', 'Taciz ya da tehdit'], ['cinsel', 'Cinsel içerik'], ['yas', '18 yaşından küçük görünüyor'], ['sahte', 'Sahte profil ya da dolandırıcılık'], ['nefret', 'Nefret söylemi'], ['spam', 'Reklam ya da spam'], ['telif', 'İzinsiz fotoğraf ya da telif'], ['diger', 'Başka bir sorun']];
 export const reasonText = (r: string) => REASONS.find((x) => x[0] === r)?.[1] ?? r;
 export function ReportSheet({ kind, target, onClose }: { kind: string; target: string; onClose(): void }) {
   const { call, toast } = useApp();

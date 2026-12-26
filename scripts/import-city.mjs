@@ -1,6 +1,6 @@
 // Bir ilin sınırını, mahallelerini ve mekânlarını OpenStreetMap'ten alıp Supabase'e yükler.
 // Kullanım: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/import-city.mjs "Eskişehir"
-// Veri lisansı ODbL: uygulamada "© OpenStreetMap katkıcıları" ibaresi görünmelidir (Profil ekranında var).
+// Veri lisansı ODbL: uygulamada "© OpenStreetMap katkıcıları" ibaresi görünmelidir (Check-in sekmesinde ve Profil > Hakkında ve yasal > Telif ve lisanslar sayfasında var).
 
 const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
 

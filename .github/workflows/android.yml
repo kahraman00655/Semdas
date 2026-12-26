@@ -39,7 +39,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk semtdas-deneme.apk
       - name: Lisans denetimi
         run: |
-          # Uygulamaya giren her kütüphane, "Lisanslar" sayfasında (web/lisanslar.ts) lisansı yazan gruplardan olmalı.
+          # Uygulamaya giren her kütüphane, "Telif ve lisanslar" sayfasında (web/build.ts, PARTS) lisansı yazan gruplardan olmalı.
           ./gradlew --no-daemon -q :app:dependencies --configuration releaseRuntimeClasspath > /tmp/agac
           grep -oE '[a-z][A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:' /tmp/agac | sort -u > /tmp/kutuphaneler; cat /tmp/kutuphaneler; [ -s /tmp/kutuphaneler ]
           ! grep -vE '^(androidx\.[a-z.]+|org\.jetbrains(\.kotlin|\.kotlinx)?|com\.google\.guava|org\.jspecify):' /tmp/kutuphaneler || { echo "::error::Lisansı yazılmamış kütüphane."; exit 1; }

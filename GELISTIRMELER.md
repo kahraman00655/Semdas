@@ -94,6 +94,23 @@ Sunucudaki bütün işlevler saldırgan gözüyle okundu, her şüphe için sald
 62. **Bildirim balonu çekiliyor.** Başka bir yere dokununca kapanır, yeni açılan sayfanın düğmesini örtmez.
 63. **Küçük düzeltmeler.** Profil doluluk çubuğu soldan dolar; cumartesi günü buluşma önerisi "Haftaya cumartesi" der; deneme APK'sında yasal metnin boş alanları okunur görünür.
 
+### Telif denetimi
+64. **Lisans metinleri uygulamada.** Yazı tipleri ve kütüphaneler ticari kullanıma açık, ama lisansları metnin de verilmesini şart koşuyor; bu eksikti. "Hakkında ve yasal > Telif ve lisanslar" sayfası eklendi. Derleme, lisansı yazılmamış bir kütüphane eklenirse durur. [14]
+65. **Harita verisi.** Kişilerin eklediği mekânlar OpenStreetMap listesiyle karıştığı için liste aynı açık lisansla paylaşılmalı; koşullara ve lisans sayfasına yazıldı. [15]
+66. **Telif şikayeti.** "İzinsiz fotoğraf ya da telif" sebebi ve uygulamayı kullanmayan hak sahibi için e-posta yolu.
+
+### Eksik kalan işlevler
+67. **Uygulama kapalıyken bildirim.** Firebase olmadan: telefon yaklaşık 15 dakikada bir sorar. Yeni mesaj, eşleşme, şehir sohbetinde adının geçmesi ve yaklaşan buluşma. Ad ve mesaj metni hiç gönderilmez.
+68. **İtiraz.** Hesabı kapatılan ya da içeriği kaldırılan kişi uygulamadan itiraz eder, moderatör inceler. Sonuçlanana kadar fotoğraflar silinmez (cinsel içerik ve çocuk güvenliği dışında). [16]
+69. **Yardım ve öneri.** Sorun ya da öneri uygulama sürümü ve telefon modeliyle gelir.
+70. **Şehir bekleme listesi.** Kapalı şehirdeki kişi ilini seçer; hangi şehrin önce açılacağı isteğe göre belli olur.
+71. **Durum ekranı.** Yöneticiye üye, check-in, eşleşme, bekleyen inceleme, istenen şehirler, öneriler ve uygulama hataları tek sayfada.
+72. **Günün sorusu.** Boş şehir sohbetini açmak için her gün bir soru; 40 soru, bu uygulama için yazıldı.
+73. **Şifre ve oturumlar.** Uygulama içinden şifre değiştirme, diğer telefonlardan çıkış.
+74. **Beklenmedik hata ekranı.** Hata olunca ekran boş kalıyordu; artık "Yeniden aç" çıkar ve hata kişisel bilgi olmadan kaydedilir.
+75. **Güncelleme ekranı.** Çok eski sürümü sunucudan durdurma (`min_app`).
+76. **Profil menüsü gruplandı.** 20 satırlık tek liste yerine beş başlık. Bütün fotoğrafları kaldırılan kişi de artık yeni fotoğraf ekleyip devam edebilir.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.
@@ -113,3 +130,6 @@ Sunucudaki bütün işlevler saldırgan gözüyle okundu, her şüphe için sald
 [11] https://bumble.com/the-buzz/bumble-question-game
 [12] https://www.thedrum.com/news/2023/01/23/bumble-partners-with-netflix-help-users-connect-over-their-favorite-tv-shows
 [13] https://mtch.com/?p=1304
+[14] SIL OFL 1.1, MIT, Apache 2.0 ve BSD-3 metinleri: `web/lisans/`, `web/public/fonts/`
+[15] https://osmfoundation.org/wiki/Community_Guidelines/Horizontal_Map_Layers_-_Guideline
+[16] Yaş doğrulama yönetmeliği m. 10 (`store/yas-dogrulama.md`)

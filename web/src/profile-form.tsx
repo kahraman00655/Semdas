@@ -4,7 +4,7 @@ import { prepare } from './image';
 import { isAndroid } from './native';
 import type { Backend, Me } from './types';
 import { Button, Icon } from './ui';
-import { Legal } from './me';
+import { Legal } from './legal';
 
 export function PhotoPicker({ api, userId, value, onChange, max, sortable, onBusy }: { onBusy?(on: boolean): void; api: Backend; userId: string; value: string[]; onChange(p: string[]): void; max: number; sortable?: boolean }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');

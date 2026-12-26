@@ -7,10 +7,12 @@ import { Discover } from './discover';
 import { AppError, codeOf, textFor, textOf } from './errors';
 import { HoodPage, NoticeSheet } from './hood';
 import { MeScreen } from './me';
-import { buzz, locate, openSettings } from './native';
+import { about, buzz, locate, openSettings } from './native';
 import { BACK, useUp } from './net';
 import { flush, forget } from './outbox';
 import { Places, VenuePage } from './places';
+import { reportTo } from './report';
+import { Banned, CityWish, UpdateScreen } from './support';
 import { PersonPage } from './person';
 import { ProfileForm } from './profile-form';
 import type { Backend, CityStatus, Match, Me, Place } from './types';
@@ -78,6 +80,8 @@ export function App({ api }: { api: Backend }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   }, [profiled, ready, refreshPlace]);
 
+  useEffect(() => { if (!profiled) return; reportTo((t) => api.rpc('log_error', { p_text: t, p_device: about().line }).catch(() => {})); return () => reportTo(null); }, [profiled, api]);
+
   const active = profiled && !!place?.in_city;
   const loadMatches = useCallback(async () => { try { setMatches(await call<Match[]>('matches')); } catch { /* bir sonraki yoklamada */ } }, [call]);
   const loadStatus = useCallback(async () => { try { setStatus(await call<CityStatus>('city_status')); } catch { /* bir sonraki yoklamada */ } }, [call]);
@@ -129,8 +133,11 @@ export function App({ api }: { api: Backend }) {
 
   if (!inside) body = <Auth api={api} onIn={() => setInside(true)} />;
   else if (!me || !ctx) body = boot ? <div className="bos tam"><h2>Açılamadı</h2><p>{boot}</p><Button onClick={loadMe}>Yeniden dene</Button><Button kind="duz" onClick={() => api.signOut()}>Çıkış yap</Button></div> : <Loading />;
-  else if (me.banned) body = <div className="bos tam"><h2>Hesabın kapatıldı</h2><p>Topluluk kurallarını ihlal ettiği için bu hesap kullanılamıyor. İtirazın varsa gizlilik metnindeki adrese yazabilirsin.</p><Button kind="ikincil" onClick={() => api.signOut()}>Çıkış yap</Button></div>;
+  else if ((me.min_app ?? 0) > about().code) body = <UpdateScreen />;
+  else if (me.banned) body = <AppCtx.Provider value={ctx}><Banned /></AppCtx.Provider>;
   else if (!me.profile) body = <ProfileForm api={api} me={me} onSaved={setMe} onCancel={() => api.signOut()} />;
+  // Bütün fotoğrafları kaldırılmış ya da hesabı yeniden açılmış kişi önce fotoğraf ekler.
+  else if (!me.profile.photos.length) body = <div className="kaydir ic"><h1 className="yeni-foto">Yeni bir fotoğraf ekle</h1><p className="metin">Profilinde fotoğraf kalmadı. Devam etmek için en az bir tane ekle.</p><ProfileForm api={api} me={me} onSaved={setMe} /></div>;
   else if (!ready) body = (
     <div className="izin"><Plate title="Konum izni" sub="Uygulama yalnızca bulunduğun şehirde çalışır" />
       <div className="ic"><p className="metin"><b>Neden gerekli?</b> Hangi şehirde ve mahallede olduğunu bulmak, check-in sırasında gerçekten orada olduğunu doğrulamak için.</p>
@@ -146,7 +153,7 @@ export function App({ api }: { api: Backend }) {
   else if (!place) body = <div className="bos tam"><span className="donen buyuk" role="status" aria-label="Yükleniyor" /><p>Konumun doğrulanıyor</p></div>;
   else if (!place.in_city) body = (
     <div className="kilitli"><div className="kilit"><Icon n="kilit" size={56} /></div><h1>Burada Semtdaş yok</h1><p>Uygulama yalnızca açık olduğu şehirlerin içinde çalışır. Şehre döndüğünde her şey yerinde olacak.</p>
-      <Button onClick={() => { setPlace(null); refreshPlace(); }}>Konumumu yenile</Button><Button kind="duz" onClick={() => setAccount(true)}>Hesabım</Button></div>);
+      <Button onClick={() => { setPlace(null); refreshPlace(); }}>Konumumu yenile</Button><AppCtx.Provider value={ctx}><CityWish /></AppCtx.Provider><Button kind="duz" onClick={() => setAccount(true)}>Hesabım</Button></div>);
   else body = (
     <AppCtx.Provider value={ctx}>
       {checkin ? <Plate active title={checkin.name} onOpen={() => setStack(checkin.venue_id ? push('mekan', checkin.venue_id) : push('mahalle'))} sub={<>{left(checkin.expires_at, now)} kaldı</>}><button type="button" className="ayril" onClick={() => setLeaving(true)}>Ayrıl</button></Plate>

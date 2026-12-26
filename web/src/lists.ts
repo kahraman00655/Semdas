@@ -23,3 +23,5 @@ export const BADGES: { name: string; text: string; stat: import('./types').Stats
   { name: 'Erkenci', text: 'Sabah 9’dan önce 3 kez', stat: 'mornings', need: 3 }, { name: 'Gece kuşu', text: '22’den sonra 3 kez', stat: 'nights', need: 3 },
 ];
 export const REPORT_KIND: Record<string, string> = { user: 'Profil', venue: 'Mekân', venue_photo: 'Mekân fotoğrafı', comment: 'Yorum', message: 'Mesaj', city_message: 'Şehir sohbeti' };
+// Plaka sırasıyla iller: PROVINCES[plaka - 1].
+export const PROVINCES = ('Adana,Adıyaman,Afyonkarahisar,Ağrı,Amasya,Ankara,Antalya,Artvin,Aydın,Balıkesir,Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,Diyarbakır,Edirne,Elazığ,Erzincan,Erzurum,Eskişehir,Gaziantep,Giresun,Gümüşhane,Hakkâri,Hatay,Isparta,Mersin,İstanbul,İzmir,Kars,Kastamonu,Kayseri,Kırklareli,Kırşehir,Kocaeli,Konya,Kütahya,Malatya,Manisa,Kahramanmaraş,Mardin,Muğla,Muş,Nevşehir,Niğde,Ordu,Rize,Sakarya,Samsun,Siirt,Sinop,Sivas,Tekirdağ,Tokat,Trabzon,Tunceli,Şanlıurfa,Uşak,Van,Yozgat,Zonguldak,Aksaray,Bayburt,Karaman,Kırıkkale,Batman,Şırnak,Bartın,Ardahan,Iğdır,Yalova,Karabük,Kilis,Osmaniye,Düzce').split(',');

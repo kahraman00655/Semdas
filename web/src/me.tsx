@@ -7,25 +7,21 @@ import { REPORT_KIND } from './lists';
 import { SafetyPage } from './safety';
 import { ReportsPage, useInvite } from './hood';
 import { VERIFY, Verified, VerifyPage, VerifyQueue } from './verify';
-import { HistoryPage, LookPage, modeText, StatusSheet, useExport, VisibilityPage } from './settings';
+import { useNotice } from './native';
+import { HistoryPage, LookPage, modeText, StatusSheet, useDelete, useExport, VisibilityPage } from './settings';
+import { AboutPage, AppealsPage, HelpPage, NoticePage, OwnerPage, SessionPage } from './support';
 import type { Report } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, Page, reasonText, useApp, useLoad } from './ui';
 
-const LEGAL: Record<string, string> = { kosullar: 'Kullanım koşulları', gizlilik: 'Gizlilik', 'cocuk-guvenligi': 'Çocuk güvenliği' };
-export const Legal = ({ page, onBack }: { page: string; onBack(): void }) => <Page title={LEGAL[page]} onBack={onBack}><iframe className="yasal" title={LEGAL[page]} src={`yasal/${page}.html`} onLoad={(e) => { const d = (e.target as HTMLIFrameElement).contentDocument; if (d) d.documentElement.dataset.tema = document.documentElement.dataset.tema; }} /></Page>;
 
 // Bileşenin içinde tanımlanmaz: her yenilemede baştan kurulur, parmak basılıyken yenilenirse dokunuş kaybolurdu.
-const Row = ({ to, open, children }: { to: string; open(view: string): void; children: React.ReactNode }) => <li><button type="button" onClick={() => open(to)}><span className="orta">{children}</span><Icon n="ileri" size={18} /></button></li>;
+const Row = ({ to, open, sub, children }: { to: string; open(view: string): void; sub?: string; children: string }) => <li><button type="button" onClick={() => open(to)}><span className="orta"><b>{children}</b>{sub && <small>{sub}</small>}</span><Icon n="ileri" size={18} /></button></li>;
+const Group = ({ title, children }: { title: string; children: React.ReactNode }) => <section><h3 className="baslik">{title}</h3><ul className="liste ayarlar">{children}</ul></section>;
+const NOTICE = { yok: '', kapali: 'Kapalı', acik: 'Açık', engelli: 'Telefon ayarlarında kapalı' };
 export function MeScreen() {
   const { me, api, call, setMe, toast, openPerson, place } = useApp();
-  const [view, setView] = useState(''); const p = me.profile!; const save = useExport(); const invite = useInvite(); const steps = missing(p), gaps = steps.filter((x) => !x[1]);
-  const remove = async () => {
-    try {
-      // Önce dosyalar, sonra hesap: hesap silinince dosya silme yetkisi kalmaz.
-      await api.removeFiles(await call<string[]>('my_photo_paths')); await api.removeSelfies(await call<string[]>('cancel_verification'));
-      await call('delete_account'); await api.signOut();
-    } catch (e) { toast(textOf(e)); }
-  };
+  const [view, setView] = useState(''); const p = me.profile!; const save = useExport(); const invite = useInvite(); const notice = useNotice(); const steps = missing(p), gaps = steps.filter((x) => !x[1]);
+  const remove = useDelete();
   return (
     <div className="kaydir ic">
       <div className="ben"><img src={api.photoUrl(p.photos[0], true)} alt="Profil fotoğrafın" /><div><h2 className="plaka">{p.name}<span className="kapi-no">{p.age}</span><Verified on={me.verify?.status === 'approved'} /></h2><p>{p.bio}</p></div></div>
@@ -33,27 +29,34 @@ export function MeScreen() {
       {gaps.length > 0 && <button type="button" className="doluluk" onClick={() => setView(gaps[0]![0] === '3 fotoğraf' ? 'duzenle' : 'ayrinti')}><b>Profilinin {steps.length - gaps.length}/{steps.length} bölümü dolu</b><span className="doluluk-cubuk">{steps.map(([k], i) => <i key={k} className={i < steps.length - gaps.length ? 'on' : ''} />)}</span><small>Sırada: {gaps[0]![0]} ekle</small></button>}
       <div className="ikili"><Button kind="ikincil" onClick={() => setView('duzenle')}>Fotoğraf ve yazı</Button><Button kind="ikincil" onClick={() => setView('ayrinti')}>Ayrıntılar</Button></div>
       {place?.in_city && <Button kind="duz" onClick={() => openPerson(me.id)}>Başkaları nasıl görüyor?</Button>}
-      <ul className="liste ayarlar">
-        <Row open={setView} to="gecmis"><b>Check-in geçmişim ve rozetlerim</b></Row>
-        <li><button type="button" onClick={() => setView('gorunurluk')}><span className="orta"><b>Görünürlük</b><small>{modeText(me.visibility)}</small></span><Icon n="ileri" size={18} /></button></li>
-        {me.verify?.open && <li><button type="button" onClick={() => setView('onay')}><span className="orta"><b>Fotoğraf onayı</b><small>{me.verify.status ? VERIFY[me.verify.status] : 'Gerçekten sen olduğunu göster'}</small></span><Icon n="ileri" size={18} /></button></li>}
-        <Row open={setView} to="gorunum"><b>Görünüm ve tema</b></Row>
+      <Group title="Keşfette ben">
+        <Row open={setView} to="gorunurluk" sub={modeText(me.visibility)}>Görünürlük</Row>
+        {me.filters && <Row open={setView} to="tercih" sub={filterText(me.filters)}>Keşfet tercihleri</Row>}
+        {me.verify?.open && <Row open={setView} to="onay" sub={me.verify.status ? VERIFY[me.verify.status] : 'Gerçekten sen olduğunu göster'}>Fotoğraf onayı</Row>}
         <li><label><span className="orta"><b>Check-in’lerimi gizle</b><small>Açıkken kimse seni “aynı mekânda” ya da mekân sayfalarında görmez.</small></span>
           <input type="checkbox" role="switch" checked={!!me.hide_checkins} onChange={async (e) => { const on = e.target.checked; setMe({ ...me, hide_checkins: on }); try { await call('set_hide_checkins', { p_hide: on }); } catch (x) { setMe({ ...me, hide_checkins: !on }); toast(textOf(x)); } }} /></label></li>
-        {me.filters && <li><button type="button" onClick={() => setView('tercih')}><span className="orta"><b>Keşfet tercihleri</b><small>{filterText(me.filters)}</small></span><Icon n="ileri" size={18} /></button></li>}
-        {me.moderator && <><Row open={setView} to="moderasyon"><b>Şikayetleri incele</b></Row><Row open={setView} to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
-        <Row open={setView} to="guven"><b>Güvenli buluşma</b></Row><Row open={setView} to="engel"><b>Engellediklerim</b></Row><Row open={setView} to="sikayetlerim"><b>Şikayetlerim ve sonuçları</b></Row><Row open={setView} to="gizlilik"><b>Gizlilik</b></Row><Row open={setView} to="kosullar"><b>Kullanım koşulları</b></Row><Row open={setView} to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
+        <Row open={setView} to="gecmis">Check-in geçmişim ve rozetlerim</Row>
+      </Group>
+      <Group title="Güvenlik"><Row open={setView} to="guven">Güvenli buluşma</Row><Row open={setView} to="engel">Engellediklerim</Row><Row open={setView} to="sikayetlerim">Şikayetlerim ve sonuçları</Row></Group>
+      <Group title="Uygulama">
+        {notice !== 'yok' && <Row open={setView} to="bildirim" sub={NOTICE[notice]}>Bildirimler</Row>}
+        <Row open={setView} to="gorunum">Görünüm ve tema</Row>
         <li><button type="button" onClick={invite}><span className="orta"><b>Arkadaşını çağır</b><small>Şehrin kalabalıklaşsın</small></span></button></li>
+        <Row open={setView} to="yardim" sub="Sorun bildir ya da fikrini yaz">Yardım ve öneri</Row><Row open={setView} to="hakkinda" sub="Gizlilik, koşullar, telif">Hakkında ve yasal</Row>
+      </Group>
+      {me.moderator && <Group title="Yönetim"><Row open={setView} to="durum">Durum</Row><Row open={setView} to="moderasyon">Şikayetleri incele</Row><Row open={setView} to="itirazlar">İtirazları incele</Row><Row open={setView} to="onaylar">Fotoğraf onaylarını incele</Row></Group>}
+      <Group title="Hesap">
+        <Row open={setView} to="oturum">Şifre ve oturumlar</Row>
         <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Profilin, yazdıkların ve check-in’lerin, tek dosyada</small></span></button></li>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
-      </ul>
+      </Group>
       {view === 'duzenle' && <Page title="Profili düzenle" onBack={() => setView('')}><div className="ic"><ProfileForm api={api} me={me} onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
       {view === 'onay' && <VerifyPage onBack={() => setView('')} />}{view === 'onaylar' && <VerifyQueue onBack={() => setView('')} />}
       {view === 'plan' && <StatusSheet onClose={() => setView('')} />}{view === 'gecmis' && <HistoryPage onBack={() => setView('')} />}{view === 'gorunurluk' && <VisibilityPage onBack={() => setView('')} />}{view === 'gorunum' && <LookPage onBack={() => setView('')} />}{view === 'sikayetlerim' && <ReportsPage onBack={() => setView('')} />}{view === 'guven' && <SafetyPage onBack={() => setView('')} />}
       {view === 'tercih' && <FiltersPage onBack={() => setView('')} />}
       {view === 'ayrinti' && <Page title="Profil ayrıntıları" onBack={() => setView('')}><div className="ic"><DetailsForm onSaved={(m) => { setMe(m); setView(''); toast('Değişiklikler kaydedildi.'); }} /></div></Page>}
-      {view in LEGAL && <Legal page={view} onBack={() => setView('')} />}
+      {view === 'bildirim' && <NoticePage onBack={() => setView('')} />}{view === 'yardim' && <HelpPage onBack={() => setView('')} />}{view === 'hakkinda' && <AboutPage onBack={() => setView('')} />}{view === 'oturum' && <SessionPage onBack={() => setView('')} />}{view === 'durum' && <OwnerPage onBack={() => setView('')} />}{view === 'itirazlar' && <AppealsPage onBack={() => setView('')} />}
       {view === 'engel' && <Blocked onBack={() => setView('')} />}
       {view === 'moderasyon' && <Moderation onBack={() => setView('')} />}
       {view === 'cik' && <Confirm title="Çıkış yapılsın mı?" text="Yeniden girmek için e-postan ve şifren gerekecek." action="Çıkış yap" onYes={() => api.signOut()} onClose={() => setView('')} />}
@@ -84,5 +87,5 @@ function Moderation({ onBack }: { onBack(): void }) {
       <div className="kanit">{r.evidence?.name && <p>Ad: {r.evidence.name}</p>}{r.evidence?.job && <p>İş: {r.evidence.job}</p>}{r.evidence?.status && <p>Günün planı: {r.evidence.status}</p>}{r.evidence?.answers && <p>Cevaplar: {r.evidence.answers}</p>}{(r.evidence?.bio || r.evidence?.comment || r.evidence?.body) && <p>{r.evidence.bio ?? r.evidence.comment ?? r.evidence.body}</p>}
         {[...(r.evidence?.photos ?? []), ...(r.evidence?.path ? [r.evidence.path] : [])].map((x: string) => <React.Fragment key={x}><img src={api.photoUrl(x)} alt="Şikayet edilen fotoğraf" /><img src={api.photoUrl(x, true)} alt="Aynı fotoğrafın listelerdeki küçük hâli" /></React.Fragment>)}</div>
       <div className="uclu"><Button kind="ikincil" onClick={() => act(r, 'dismiss', 'Şikayet kapatıldı.')}>Sorun yok</Button><Button kind="ikincil" onClick={() => act(r, 'remove', 'İçerik kaldırıldı.')}>Kaldır</Button><Button kind="kirmizi" disabled={!r.target_user} onClick={() => setBan(r)}>Hesabı kapat</Button></div></div>))}</div>}
-    {ban && <Confirm title={`${ban.target_name} hesabı kapatılsın mı?`} text="Kişi uygulamaya giremez, kimseye görünmez ve fotoğrafları silinir." action="Hesabı kapat" onClose={() => setBan(null)} onYes={() => act(ban, 'ban', 'Hesap kapatıldı.')} />}</Page>;
+    {ban && <Confirm title={`${ban.target_name} hesabı kapatılsın mı?`} text="Kişi uygulamaya giremez ve kimseye görünmez. Bir kez itiraz edebilir; fotoğrafları itiraz süresi (30 gün) dolunca silinir." action="Hesabı kapat" onClose={() => setBan(null)} onYes={() => act(ban, 'ban', 'Hesap kapatıldı.')} />}</Page>;
 }

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Composer, Taggable, time } from './chat';
 import { textOf } from './errors';
+import { question, today } from './gundem';
 import type { CityMessage, Match } from './types';
-import { Empty, Loading, Page, ReportSheet, useApp } from './ui';
+import { Empty, Icon, Loading, Page, ReportSheet, useApp } from './ui';
+const ASKED = 'semtdas.gunun';
 
 /** Mesajdaki @adları dokunulabilir yapar. */
 function Body({ g, onPerson }: { g: CityMessage; onPerson(id: string): void }) {
@@ -54,11 +56,16 @@ export function CityChat({ matches, onBack, onSeen }: { matches: Match[]; onBack
   const send = async (body: string, p_mentions: string[]) => { const g = await call<CityMessage>('send_city_message', { p_body: body, p_mentions }); stick.current = true; merge([g]); };
   const remove = async (id: number) => { try { await call('delete_city_message', { p_id: id }); setLog((l) => (l ?? []).filter((x) => x.id !== id)); toast('Mesajın silindi.'); } catch (e) { toast(textOf(e)); } };
 
+  // Günün sorusu: kapatılırsa ertesi güne kadar görünmez.
+  const [asked, setAsked] = useState(() => { try { return localStorage.getItem(ASKED) !== String(today()); } catch { return true; } });
+  const close = () => { try { localStorage.setItem(ASKED, String(today())); } catch { /* özel mod */ } setAsked(false); };
+
   return (
     <Page title={`${place?.city ?? 'Şehir'} sohbeti`} onBack={onBack} foot={<>{fresh > 0 && <button type="button" className="yeni-mesaj" onClick={down}>{fresh} yeni mesaj</button>}<Composer max={300} onSend={send} people={people} tag={tag} /></>}>
       {!log ? <Loading /> : <div className="mesajlar sehir" role="log" aria-label="Şehir sohbeti" ref={box}>
+        {asked && <div className="gunun"><p><small>Günün sorusu</small><b>{question()}</b></p><button type="button" className="ikon" aria-label="Günün sorusunu gizle" onClick={close}><Icon n="carpi" size={18} /></button></div>}
         <p className="oda-notu">Bu oda herkese açık. Adres ve telefon paylaşma. Mesajlar 24 saat sonra silinir.</p>
-        {!log.length && <Empty title="Oda şu an sessiz" text="İlk mesajı sen yaz." />}
+        {!log.length && <Empty title="Oda şu an sessiz" text="Günün sorusuna ilk cevabı sen ver." />}
         {log.map((g, i) => { const same = log[i - 1]?.user_id === g.user_id; return (
           <div key={g.id} className={'oda-satir' + (g.mine ? ' ben-yazdim' : '') + (same ? ' devam' : '') + (g.to_me ? ' bana' : '')}>
             {!g.mine && (same ? <span className="oda-foto" /> : <button type="button" className="oda-foto" aria-label={`${g.name}, profilini gör`} onClick={() => openPerson(g.user_id)}>{g.photo ? <img src={api.photoUrl(g.photo, true)} alt="" loading="lazy" /> : <span />}</button>)}

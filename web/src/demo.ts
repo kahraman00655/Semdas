@@ -45,7 +45,7 @@ export class Demo implements Backend {
   private matches: (Match & { log: Message[]; readTo: number })[] = [];
   private filters: Filters = { gender: null, show_gender: false, want: [], age_min: 18, age_max: 99, consent: false };
   private visibility: 'open' | 'liked_only' | 'paused' = 'open'; private onay: null | 'pending' | 'approved' | 'rejected' | 'stale' = null; private saved = new Set<string>(['v4']); private past: any[] = []; private reports: any[] = [];
-  private roomSeen = 0; private liked = new Set<string>();
+  private wish = 0; private roomSeen = 0; private liked = new Set<string>();
   private room: any[] = [['p3', 'Sahne Sinema bu akşam eski filmler gösteriyormuş, giden var mı?', 47], ['p2', 'Ben gidiyorum, 20.30 seansı.', 41], ['p2', 'Biletler kapıda.', 40], ['p5', 'Çınar Parkı tarafında yağmur başladı, şemsiyesiz çıkmayın.', 12]]
     .map(([who, body, ago], i) => this.say(i + 1, who as string, body as string, ago as number));
   private say(id: number, who: string, body: string, ago = 0) { const p = people.find((x) => x.id === who)!; return { id, user_id: who, name: p.name, age: p.age, photo: p.photos[0], mine: false, body, mentions: [] as any[], to_me: false, at: new Date(Date.now() - ago * 60000).toISOString() }; }
@@ -66,6 +66,7 @@ export class Demo implements Backend {
   async signIn() { await wait(250); this.in = true; }
   async verify() { this.in = true; }
   async resend() {} async recover() {} async setPassword() {}
+  async signOutOthers() { await wait(250); } async noticeOn() { return { url: '', key: '', token: '' }; } async noticeOff() {}
   async signOut() { this.in = false; dispatchEvent(new Event('semtdas:out')); }
   async upload(_u: string, f: Blob) { const k = `local/${++this.n}`; this.files.set(k, URL.createObjectURL(f)); return k; }
   async removeFiles() {}
@@ -178,6 +179,8 @@ export class Demo implements Backend {
         return { ...g };
       }
       case 'hood': { this.city(); const vs = this.venues.map((v) => this.json(v)).sort((x, y) => y.rating_count - x.rating_count).slice(0, 4); return { name: 'Çınaraltı', district: 'Merkez', now: vs.reduce((n, v) => n + v.active_count, 0), week: 18, venues: vs }; }
+      case 'send_feedback': case 'log_error': return null;
+      case 'wish_city': if (a.p_plate) this.wish = a.p_plate; return this.wish ? { plate: this.wish, count: 1 + (this.wish * 37) % 90 } : null;
       case 'my_reports': return this.reports; case 'seen_notices': return null;
       case 'pulse': { const matches = await this.rpc('matches'), tag = JSON.stringify(matches); return { tag, city: await this.rpc('city_status'), ...(tag === a.p_tag ? {} : { matches }) }; }
       case 'ask_question': {

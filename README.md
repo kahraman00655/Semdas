@@ -30,7 +30,10 @@ Depoda **Settings > Secrets and variables > Actions**:
 ### 5. Yasal metinler
 `docs/*.html` içindeki `{{GELISTIRICI}}`, `{{EPOSTA}}`, `{{TARIH}}`, `{{SUNUCU_BOLGESI}}` alanlarını doldur. Metinler taslaktır; yayından önce KVKK bilen bir avukata göster (özellikle verinin yurt dışındaki sunucuda tutulması ve cinsiyet/tercih bilgisi için alınan açık rıza). `docs/` klasörünü herkese açık bir adreste yayınla (GitHub Pages olur; ücretsiz planda depo herkese açık olmalı).
 
-### 6. Play Store paketi
+### 6. Yaş doğrulama
+Türkiye'de sosyal ağlar için e-Devlet belirteciyle yaş doğrulama zorunluluğu geldi. Yayından önce `store/yas-dogrulama.md` dosyasındaki adımları izle.
+
+### 7. Play Store paketi
 Yükleme anahtarı üret, güvenli bir yerde yedekle:
 
     keytool -genkeypair -v -keystore yukleme.jks -alias semtdas -keyalg RSA -keysize 2048 -validity 10000
@@ -38,12 +41,12 @@ Yükleme anahtarı üret, güvenli bir yerde yedekle:
 
 Secret olarak ekle: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`. Sonraki derleme AAB dosyasını da üretir. Play Console adımları: `store/play-console.md`.
 
-### 7. Moderatör ol
+### 8. Moderatör ol
 Uygulamada hesabını aç, sonra SQL Editor'de:
 
     insert into private.moderators select id from auth.users where email = 'senin@adresin.com';
 
-Profil sekmesinde "Şikayetleri incele" ve "Fotoğraf onaylarını incele" görünür. Fotoğraf onayı, en az bir moderatör olunca kullanıcılara açılır.
+Profil sekmesinde "Yönetim" başlığı açılır: Durum, Şikayetler, İtirazlar, Fotoğraf onayları. Fotoğraf onayı, en az bir moderatör olunca kullanıcılara açılır.
 
 ## Kurallar nerede
 
@@ -98,4 +101,6 @@ Arayüzü değiştirince derleyip `app/src/main/assets/www` klasörünü de gön
 
 Mağaza görselleri: `python3 scripts/magaza-gorselleri.py` (yerel sunucu açıkken).
 
-Yazı tipleri: Anton ve Fira Sans (SIL OFL). Mekân verisi: © OpenStreetMap katkıcıları (ODbL).
+Yazı tipleri: Anton ve Fira Sans (SIL OFL). Mekân verisi: © OpenStreetMap katkıcıları (ODbL). Uygulamadaki lisans sayfası derlemede üretilir (`web/build.ts`, `PARTS`); yeni kütüphane ekleyince oraya da ekle.
+
+Eski sürümleri durdurmak için: `update private.settings set value = '25' where key = 'min_app';` (25: Android derlemesinin numarası). Daha eski sürümler "Güncelleme gerekli" ekranını görür.

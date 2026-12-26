@@ -12,6 +12,8 @@ Kurallar 25 Aralık 2026'da Google'ın yardım sayfalarından kontrol edildi.
 | Gizlilik politikası | `gizlilik.html` adresi |
 | Veri güvenliği > Veri silme | `hesap-silme.html` adresi |
 | Hedef API | 36 (projede ayarlı) |
+| Ülkeler | Başlangıçta yalnızca **Türkiye**. Şehirler zaten Türkiye'de; ayrıca kart kaydırmayla eşleşme üzerinde ABD'de patent ve "Swipe" markası davaları görüldü (Match - Bumble, 2018-2020). Başka ülkeye açmadan önce marka ve patent vekiline sor. Mağaza metinlerinde "swipe" sözü kullanılmaz. |
+| Yaş doğrulama (5651 / 7578) | **Yayından önce çözülmeli:** `yas-dogrulama.md` |
 | Kapalı test | 13 Kasım 2023'ten sonra açılmış kişisel hesaplarda en az 12 test kullanıcısı, kesintisiz 14 gün |
 
 ## Uygulama erişimi (inceleme hesabı)
@@ -22,7 +24,7 @@ Google'ın incelemecisi şehrin dışındadır; inceleme hesabı olmadan yalnız
 2. SQL Editor: `select private.make_reviewer('inceleme@alanadin.com');`
 3. Play Console > Uygulama erişimi alanına e-posta ve şifreyi, talimat olarak şunu yaz:
 
-> The app only works inside supported cities and checks GPS on the server. This review account is placed in a closed demo city from any location, so no special location is needed. Grant the location permission when asked. Discover: swipe or tap "Beğen" to like; every demo profile likes back, so a chat opens. Check-in: open "Köşe Kahve" and tap "Buraya check-in yap". City chat: Sohbetler > Demo Şehri sohbeti. Reporting and blocking: three-dot menu on any profile or chat; in the city chat use "Şikayet et" under a message, or tap the sender's photo to open the profile and use its three-dot menu. Account deletion: Profil > Hesabımı sil. Demo people are fictional and visible only to this account.
+> The app only works inside supported cities and checks GPS on the server. This review account is placed in a closed demo city from any location, so no special location is needed. Grant the location permission when asked. Discover: tap "Beğen" to like; every demo profile likes back, so a chat opens. Check-in: open "Köşe Kahve" and tap "Buraya check-in yap". City chat: Sohbetler > Demo Şehri sohbeti. Reporting and blocking: three-dot menu on any profile or chat; in the city chat use "Şikayet et" under a message, or tap the sender's photo to open the profile and use its three-dot menu. Account deletion: Profil > Hesabımı sil. Demo people are fictional and visible only to this account.
 
 ## Veri güvenliği yanıtları
 
@@ -38,6 +40,8 @@ Aktarımda şifreli: evet. Kullanıcı silme isteyebilir: evet. Üçüncü taraf
 | Fotoğraf onayı çekimi (karar verilince silinir) | Evet, isteğe bağlı | Sahteciliği önleme, güvenlik |
 | Uygulama içi mesajlar (özel ve şehir sohbeti, tepkiler, soru oyunu, beğeni notu, buluşma önerisi) | Evet | Uygulama işlevi, güvenlik |
 | Yorum, puan, check-in, kaydedilen mekânlar | Evet, isteğe bağlı | Uygulama işlevi |
+| Yardım ve öneri yazıları, itirazlar | Evet, isteğe bağlı | Geliştirici iletişimi, destek |
+| Kilitlenme ve teşhis bilgisi (hata adı, koddaki yeri, telefon modeli; kişiyle eşleştirilmez) | Evet | Analiz (hata düzeltme) |
 
 Arka plan konumu istenmez; ek konum beyanı gerekmez.
 

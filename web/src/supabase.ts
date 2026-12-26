@@ -5,7 +5,7 @@ import type { Backend } from './types';
 
 const thumb = (path: string) => path.replace(/\.jpg$/, '_k.jpg');
 type Session = { access_token: string; refresh_token: string; expires_at: number };
-const KEY = 'semtdas.session';
+const KEY = 'semtdas.session', NOTICE = 'semtdas.bildirim';
 // Yavaş mobil ağda 400 KB'lık fotoğraf 20 saniyeyi geçebilir.
 const UPLOAD = 90000;
 
@@ -88,7 +88,12 @@ export class Supabase implements Backend {
   async resend(email: string) { await this.http('/auth/v1/resend', { body: { type: 'signup', email } }); }
   async recover(email: string) { await this.http('/auth/v1/recover', { body: { email } }); }
   async setPassword(password: string) { await this.authed('/auth/v1/user', { method: 'PUT', body: { password } }); }
+  async signOutOthers() { await this.authed('/auth/v1/logout?scope=others'); }
+  async noticeOn() { await this.noticeOff().catch(() => {}); const token = await this.rpc('notify_on') as string; try { localStorage.setItem(NOTICE, token); } catch { /* özel mod */ } return { url: this.url, key: this.key, token }; }
+  async noticeOff() { let t: string | null = null; try { t = localStorage.getItem(NOTICE); } catch { /* özel mod */ } if (t) { await this.rpc('notify_off', { p_key: t }); localStorage.removeItem(NOTICE); } }
   async signOut() {
+    const had = !!this.s; if (had) await this.noticeOff().catch(() => {});
+    if (had && !this.s) return;    // oturum bu sırada zaten düştü
     try { if (this.s) await this.http('/auth/v1/logout?scope=local', { token: this.s.access_token }); } catch { /* yine de çık */ }
     this.store(null); this.onSignedOut();
   }

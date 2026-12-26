@@ -1,10 +1,13 @@
 // Telefonla konuşan katman: Android'de yerel konum servisi, tarayıcıda navigator.geolocation.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppError } from './errors';
-import type { Fix } from './types';
+import type { Backend, Fix } from './types';
 
 type Bridge = { locate(id: string): void; openAppSettings(): void; openLocationSettings(): void; bars(darkStatus: boolean, darkNav: boolean): void;
-  share?(text: string): void; buzz?(kind: string): void; saveFile?(name: string, text: string): void; calendar?(title: string, place: string, start: string): void };
+  share?(text: string): void; buzz?(kind: string): void; saveFile?(name: string, text: string): void; calendar?(title: string, place: string, start: string): void;
+  about?(): string; noticeState?(): NoticeState; noticeOn?(url: string, key: string, token: string): void; noticeOff?(): void; noticeTest?(): void; openNoticeSettings?(): void };
+/** yok: bu telefon ya da tarayıcı desteklemiyor. engelli: kişi açmış ama telefon ayarları kapatıyor. */
+export type NoticeState = 'yok' | 'kapali' | 'acik' | 'engelli';
 const bridge: Bridge | undefined = (window as any).SemtdasNative;
 export const isAndroid = !!bridge;
 
@@ -48,6 +51,19 @@ export async function saveFile(name: string, text: string): Promise<'saved' | 'c
   if (bridge?.saveFile) { bridge.saveFile(name, text); return 'saved'; }
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
 }
+
+/** Sürüm ve telefon bilgisi. Tarayıcıda sürüm sınırı uygulanmaz. */
+export const about = () => { let x: any = {}; try { x = JSON.parse(bridge?.about?.() ?? '{}'); } catch { /* eski sürüm */ } return { code: (x.code as number) ?? Infinity, version: (x.version as string) ?? '', line: x.device ? `sürüm ${x.version}, ${x.device}` : 'tarayıcı önizlemesi' }; };
+
+// Uygulama kapalıyken bildirim: sorguyu telefon yapar (NoticeJob.java), arayüz yalnızca açar ve kapatır.
+let notice: NoticeState = bridge?.noticeState?.() ?? 'yok'; const NOTICE = 'semtdas:bildirim';
+(window as any).__semtdasNotice = (s: NoticeState) => { notice = s; dispatchEvent(new Event(NOTICE)); };
+export function useNotice() { const [s, set] = useState(notice); useEffect(() => { const f = () => set(notice); f(); addEventListener(NOTICE, f); return () => removeEventListener(NOTICE, f); }, []); return s; }
+export const bridgeNotice = {
+  async on(api: Backend) { const k = await api.noticeOn(); bridge?.noticeOn?.(k.url, k.key, k.token); },
+  off: () => bridge?.noticeOff?.(), test: () => bridge?.noticeTest?.(), settings: () => bridge?.openNoticeSettings?.(),
+};
+addEventListener('semtdas:out', () => bridge?.noticeOff?.());
 
 // Android geri tuşu: en üstte açık olan şeyi kapatır. Hiçbir şey açık değilse uygulamadan çıkılır.
 const backStack: (() => void)[] = [];

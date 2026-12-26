@@ -5,3 +5,4 @@ h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:19px;margin:28px 0
 p,ul{margin:0 0 12px}ul{padding-left:20px}li{margin-bottom:5px}a{color:#14327f}
 .tarih{color:#525c78}
 :root[data-tema=koyu]{color-scheme:dark}:root[data-tema=koyu] body{background:#0e1424;color:#eef1f8}:root[data-tema=koyu] a{color:#a9c0ff}:root[data-tema=koyu] .tarih{color:#a7b0ca}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer;border-top:1px solid #d4d9e6}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.5 ui-monospace,monospace;margin:0 0 18px}:root[data-tema=koyu] summary{border-color:#2b3450}

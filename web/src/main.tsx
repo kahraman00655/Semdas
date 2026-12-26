@@ -5,6 +5,7 @@ import { App } from './app';
 import { Demo, getSpot, SPOTS } from './demo';
 import { useDemoLocation } from './native';
 import { Supabase } from './supabase';
+import { Catch } from './support';
 
 const cfg = (window as any).SEMTDAS_CONFIG ?? {};
 let api;
@@ -16,4 +17,4 @@ else {
 }
 // Küçük sürümü olmayan (eski) fotoğrafta büyüğüne dön.
 addEventListener('error', (e) => { const i = e.target as HTMLImageElement; if (i?.tagName === 'IMG' && i.src.endsWith('_k.jpg')) i.src = i.src.replace(/_k\.jpg$/, '.jpg'); }, true);
-createRoot(document.getElementById('root')!).render(<App api={api} />);
+createRoot(document.getElementById('root')!).render(<Catch><App api={api} /></Catch>);

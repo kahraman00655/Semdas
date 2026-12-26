@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { textOf, codeOf } from './errors';
+import { question } from './gundem';
+import { NoticeOffer } from './support';
 import { PersonMenu } from './discover';
 import { MeetupCard, MeetupSheet } from './meetup';
 import { buzz } from './native';
@@ -51,7 +53,7 @@ export function Composer({ max, onSend, people, tag, extra, draft }: { draft?: s
 export function Matches({ list, status }: { list: Match[] | null; status: CityStatus | null }) {
   const { api, openChat, openCity, openPerson, go, place } = useApp();
   const last = status?.last;
-  const city = <button type="button" className="sehir-kapi" onClick={openCity}><span className="sehir-simge"><Icon n="sehir" size={28} /></span><span className="orta"><b>{place?.city} sohbeti</b><small>{last ? `${last.mine ? 'Sen' : last.name}: ${last.body}` : 'Şu an şehirde olan herkes yazabilir'}</small></span>
+  const city = <button type="button" className="sehir-kapi" onClick={openCity}><span className="sehir-simge"><Icon n="sehir" size={28} /></span><span className="orta"><b>{place?.city} sohbeti</b><small>{last ? `${last.mine ? 'Sen' : last.name}: ${last.body}` : `Günün sorusu: ${question()}`}</small></span>
     {status && status.mentions > 0 ? <span className="rozet sari">@ {status.mentions}</span> : status && status.unread > 0 ? <span className="rozet">{status.unread > 99 ? '99+' : status.unread}</span> : <Icon n="ileri" size={20} />}</button>;
   if (!list) return <Loading />;
   if (!list.length) return <div className="kaydir ic sohbet-bos">{city}<Empty title="Henüz eşleşmen yok" text="Beğendiğin kişi de seni beğenirse sohbet burada açılır."><Button onClick={() => go('kesfet')}>Keşfet</Button></Empty></div>;
@@ -61,7 +63,7 @@ export function Matches({ list, status }: { list: Match[] | null; status: CitySt
     <li key={m.id} className="sohbet-satir"><button type="button" className="sohbet-foto" onClick={() => openPerson(m.user_id)} aria-label={`${m.name}, profilini gör`}><img src={api.photoUrl(m.photos[0], true)} alt="" /></button><button type="button" onClick={() => openChat(m.id)}>
       <span className="orta"><b>{m.name}</b><small className={m.unread || m.news ? 'yeni' : ''}>{m.last ? (m.last.mine ? 'Sen: ' : '') + m.last.body : 'Eşleştiniz. İlk mesajı yaz.'}</small></span>
       <span className="sag-uc"><small>{time(m.last?.at ?? m.created_at)}</small>{m.unread > 0 ? <span className="rozet">{m.unread}</span> : m.news && <span className="rozet sari">Yeni</span>}</span></button></li>))}</ul></section>;
-  return <div className="kaydir ic">{city}{group('Sıra sende', turn)}{group('Yeni eşleşmeler', fresh)}{group(turn.length || fresh.length ? 'Yanıt beklediklerin' : 'Eşleşmelerin', rest)}</div>;
+  return <div className="kaydir ic">{city}<NoticeOffer />{group('Sıra sende', turn)}{group('Yeni eşleşmeler', fresh)}{group(turn.length || fresh.length ? 'Yanıt beklediklerin' : 'Eşleşmelerin', rest)}</div>;
 }
 
 const EMOJI = ['❤️', '😂', '👍', '😮', '😢', '🔥'];

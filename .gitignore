@@ -7,3 +7,5 @@ local.properties
 !app/deneme.keystore
 node_modules
 .idea/
+
+__pycache__/

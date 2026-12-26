@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { textOf } from './errors';
 import { REPORT_KIND } from './lists';
 import { useShare } from './safety';
+import { AppealForm } from './support';
 import type { Hood, MyReport, Notice } from './types';
 import { Button, Empty, Failed, Icon, Loading, Page, reasonText, Sheet, useApp, useLoad } from './ui';
 import { VenueRow } from './places';
@@ -35,12 +36,15 @@ export function ReportsPage({ onBack }: { onBack(): void }) {
 
 const REMOVED: Record<string, string> = { user: 'Profilindeki fotoğraf ve yazılar', venue: 'Eklediğin mekân', venue_photo: 'Mekâna eklediğin fotoğraf', comment: 'Mekân yorumun', message: 'Bir mesajın', city_message: 'Şehir sohbetindeki mesajın' };
 export function NoticeSheet({ list, onSeen }: { list: Notice[]; onSeen(): void }) {
-  const { call, toast } = useApp();
+  const { call, toast } = useApp(); const [about, setAbout] = useState<Notice | null>(null); const [sent, setSent] = useState<number[]>([]);
   const done = () => { onSeen(); call('seen_notices').catch((e) => toast(textOf(e))); };
+  const removed = list.some((n) => n.kind !== 'itiraz');
+  if (about) return <Sheet title="Karara itiraz et" onClose={() => setAbout(null)}><p className="metin">{REMOVED[about.kind] ?? 'Bir içeriğin'} kaldırıldı. Neden: {reasonText(about.reason)}</p><AppealForm notice={about.id} onSent={() => { setSent([...sent, about.id]); setAbout(null); toast('İtirazın alındı. Sonucu burada göreceksin.'); }} /></Sheet>;
   return (
-    <Sheet title="İçeriğin kaldırıldı" onClose={done}>
-      <ul className="yorumlar">{list.map((n) => <li key={n.id}><b>{REMOVED[n.kind] ?? 'Bir içeriğin'}</b><p>Neden: {reasonText(n.reason)}</p></li>)}</ul>
-      <p className="ipucu">Bir moderatör inceledi. Yanlış olduğunu düşünüyorsan gizlilik metnindeki adrese yazabilirsin. Tekrarı hesabının kapanmasına yol açabilir.</p><Button onClick={done}>Anladım</Button>
+    <Sheet title={removed ? 'İçeriğin kaldırıldı' : 'İtirazının sonucu'} onClose={done}>
+      <ul className="yorumlar">{list.map((n) => n.kind === 'itiraz' ? <li key={n.id}><b>{n.reason === 'kabul' ? 'İtirazın kabul edildi' : 'İtirazın kabul edilmedi'}</b><p>{n.note ?? (n.reason === 'kabul' ? 'Kararı geri aldık. Fotoğrafın silindiyse yeniden ekleyebilirsin.' : 'Karar yeniden incelendi ve değişmedi.')}</p></li>
+        : <li key={n.id}><b>{REMOVED[n.kind] ?? 'Bir içeriğin'}</b><p>Neden: {reasonText(n.reason)}</p>{sent.includes(n.id) ? <small>İtirazın alındı.</small> : <button type="button" className="bag" onClick={() => setAbout(n)}>İtiraz et</button>}</li>)}</ul>
+      {removed && <p className="ipucu">Bir moderatör inceledi. Tekrarı hesabının kapanmasına yol açabilir.</p>}<Button onClick={done}>Anladım</Button>
     </Sheet>
   );
 }

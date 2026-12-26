@@ -43,12 +43,13 @@ Bun.serve({ port: 8787, hostname: '127.0.0.1', async fetch(req) {
     if (what === 'logout') return new Response(null, { status: 204 });
   }
   if (p.startsWith('/rest/v1/rpc/')) {
-    if (!uid) return J({ code: 'PGRST301', message: 'JWT expired' }, 401);
+    // Oturumsuz istek "anon" rolüyle çalışır (telefonun arka plan bildirim sorgusu); süresi dolmuş anahtar 401 alır.
+    if (!uid && req.headers.get('authorization')) return J({ code: 'PGRST301', message: 'JWT expired' }, 401);
     const fn = p.slice(13), args = types.get(fn) as any, body = await req.json();
     if (!args || Object.keys(body).some((k) => !(k in args))) return J({ code: 'PGRST202', message: `fonksiyon yok: ${fn}(${Object.keys(body)})` }, 404);
     try {
       return await db.begin(async (tx) => {
-        await tx.unsafe(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid })]); await tx.unsafe('set local role authenticated');
+        await tx.unsafe(`select set_config('request.jwt.claims', $1, true)`, [uid ? JSON.stringify({ sub: uid }) : '']); await tx.unsafe(`set local role ${uid ? 'authenticated' : 'anon'}`);
         const list = Object.keys(body).map((k) => `${k} => (select ${k} from json_to_record($1::text::json) as x(${k} ${args[k]}))`).join(', ');
         const [r] = await tx.unsafe(`select public.${fn}(${list}) r`, list ? [JSON.stringify(body)] : []);
         return r.r === null || r.r === '' ? new Response(null, { status: 204 }) : J(r.r);

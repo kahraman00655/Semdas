@@ -216,6 +216,7 @@ $$ begin if not public.is_moderator() then perform private.fail('forbidden'); en
 
 -- ───────────── Değişen fonksiyonlar ─────────────
 -- report: "telif" sebebi.  me: kapatma nedeni, itiraz durumu, en düşük sürüm.  mod_resolve: itiraz süresince fotoğraf silinmez.
+-- cancel_verification: kapatılmış hesap da kendini silebilsin.
 
 create or replace function public.report(p_kind text, p_target text, p_reason text, p_details text default null)
 returns void language plpgsql security definer set search_path = '' as
@@ -394,6 +395,13 @@ $$ declare u uuid := auth.uid(); begin
        'bekledigin_sehir', (select plate from private.city_wishes where user_id = u),
        'bildirim_acik_telefon', (select count(*) from private.notice_keys where user_id = u),
        'yaptigin_sikayetler', (select coalesce(jsonb_agg(jsonb_build_object('tur', kind, 'sebep', reason, 'zaman', created_at)), '[]') from private.reports where reporter = u));
+   end $$;
+
+create or replace function public.cancel_verification() returns jsonb language plpgsql security definer set search_path = '' as
+$$ declare u uuid := auth.uid(); p text; begin
+     select path into p from private.verifications where user_id = u;
+     update private.verifications set status = 'rejected', path = null, photos = '{}', decided_at = null where user_id = u;
+     return to_jsonb(array_remove(array[p], null));
    end $$;
 
 do $$ declare f record; begin

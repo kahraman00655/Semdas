@@ -81,3 +81,14 @@ export function useExport() {
   const { call, toast } = useApp();
   return async () => { try { const how = await saveFile('semtdas-verilerim.json', JSON.stringify(await call('export_me'), null, 2)); if (how === 'copied') toast('Verilerin panoya kopyalandı.'); if (how === 'failed') toast('Dosya kaydedilemedi.'); } catch (e) { toast(textOf(e)); } };
 }
+
+export function useDelete() {
+  const { call, toast, api } = useApp();
+  return async () => {
+    try {
+      // Önce dosyalar, sonra hesap: hesap silinince dosya silme yetkisi kalmaz.
+      await api.removeFiles(await call<string[]>('my_photo_paths')); await api.removeSelfies(await call<string[]>('cancel_verification'));
+      await call('delete_account'); await api.signOut();
+    } catch (e) { toast(textOf(e)); }
+  };
+}

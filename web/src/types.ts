@@ -5,7 +5,7 @@ export type Details = { verified?: boolean; status: string | null; gender: strin
 export type Profile = { name: string; birth_date: string; age: number; bio: string; photos: string[] } & Details;
 export type Checkin = { id: string; kind: 'venue' | 'neighborhood'; venue_id: string | null; name: string; expires_at: string };
 export type Me = {
-  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; visibility?: 'open' | 'liked_only' | 'paused'; notices?: Notice[]; verify?: { open: boolean; status: null | 'pending' | 'approved' | 'rejected' | 'stale' }; filters?: Filters; checkin?: Checkin | null;
+  id: string; profile: Profile | null; banned?: boolean; moderator?: boolean; reviewer?: boolean; hide_checkins?: boolean; visibility?: 'open' | 'liked_only' | 'paused'; notices?: Notice[]; min_app?: number; ban?: { at: string; reason: string | null; appeal: { at: string; open: boolean; answer: string | null } | null } | null; verify?: { open: boolean; status: null | 'pending' | 'approved' | 'rejected' | 'stale' }; filters?: Filters; checkin?: Checkin | null;
 };
 export type Place = { in_city: boolean; city: string | null; neighborhood: string | null; district: string | null };
 export type Venue = {
@@ -15,7 +15,10 @@ export type Venue = {
 export type VenueCheckin = { id: string; user_id: string; name: string; rating: number | null; comment: string | null; active: boolean; days_ago: number };
 export type Hood = { name: string; district: string | null; now: number; week: number; venues: Venue[] };
 export type MyReport = { id: number; kind: string; reason: string; at: string; result: 'open' | 'none' | 'acted' };
-export type Notice = { id: number; kind: string; reason: string; at: string };
+export type Notice = { id: number; kind: string; reason: string; note?: string | null; at: string };
+export type Appeal = { id: number; ban: boolean; name: string; body: string; at: string; kind: string | null; reason: string | null; details: string | null; evidence: any };
+export type OwnerStats = Record<'people' | 'new7' | 'day' | 'week' | 'checkins7' | 'matches7' | 'messages7' | 'reports' | 'verifications' | 'appeals', number> & { oldest: string | null; wishes: { plate: number; count: number }[];
+  feedback: { id: number; kind: 'sorun' | 'oneri'; body: string; device: string | null; at: string; name: string }[]; errors: { text: string; device: string | null; n: number; at: string }[] };
 export type VenueDetail = Venue & { here_now: boolean; hours?: number[] | null; photos: { id: number; path: string; user_id: string }[]; checkins: VenueCheckin[] };
 export type Card = { id: string; name: string; age: number; bio: string; photos: string[]; proximity: string; close: boolean;
   job: string | null; status: string | null; verified?: boolean; interests: string[]; common: string[] };
@@ -46,7 +49,9 @@ export interface Backend {
   resend(email: string): Promise<void>;
   recover(email: string): Promise<void>;
   setPassword(password: string): Promise<void>;
-  signOut(): Promise<void>;
+  signOut(): Promise<void>; signOutOthers(): Promise<void>;
+  /** Uygulama kapalıyken bildirim: telefona verilecek, yalnızca bu işe yarayan anahtar. */
+  noticeOn(): Promise<{ url: string; key: string; token: string }>; noticeOff(): Promise<void>;
   rpc<T = any>(fn: string, args?: Record<string, unknown>): Promise<T>;
   upload(userId: string, file: Blob, small?: Blob): Promise<string>;
   removeFiles(paths: string[]): Promise<void>;

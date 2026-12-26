@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { textOf, codeOf } from './errors';
 import type { Backend } from './types';
 import { Button } from './ui';
-import { Legal } from './me';
+import { Legal } from './legal';
 
 type Step = 'ilk' | 'kayit' | 'giris' | 'kod' | 'unuttum' | 'sifirla';
 export function Auth({ api, onIn }: { api: Backend; onIn(): void }) {
