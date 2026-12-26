@@ -67,25 +67,56 @@ sh('settings put global window_animation_scale 0; settings put global transition
 print('Android',sh('getprop ro.build.version.release').strip(),'WebView',re.findall(r'versionName=(\S+)',sh('dumpsys package com.google.android.webview'))[:1])
 adb('install','-r',sys.argv[1]); adb('reverse','tcp:8787','tcp:8787'); sh(f'am start -W -n {PKG}/com.semtdas.app.MainActivity')
 
+bad=[]
+def launch(): sh(f'am force-stop {PKG}; am start -W -n {PKG}/com.semtdas.app.MainActivity')
+def home(): launch(); wait('BATI MAHALLESİ',90); time.sleep(1.5)
+def part(f):
+    # Bir bölüm takılırsa ötekiler yine denensin: tek çalıştırmada bütün sorunlar görünür.
+    try: f(); step(f.__doc__)
+    except (SystemExit,AssertionError) as e: bad.append(f.__name__); print('✗',f.__doc__,'|',str(e)[:900],flush=True); shot('HATA-'+f.__name__); sh('cmd statusbar collapse'); home()
+def on_top(): return sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').strip()
+def shade(name): sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot(name)
+
 wait('Giriş yap',90); shot('01-karsilama'); tap('Giriş yap'); wait('E-posta'); field(0); sh('input text ayla@test.local'); time.sleep(1); shot('02-klavye'); field(1); sh('input text gizli1234'); time.sleep(.6); tap('^Giriş yap$',cls='Button',last=True); step('klavyeyle giriş yapıldı')
-wait('Konum izni'); tap('Konumu aç'); time.sleep(1.5); shot('03-izin'); tap('(?i)while using the app|Uygulama kullanıl'); wait('BATI MAHALLESİ',90); shot('04-kesfet'); step('sistem izin penceresi ve gerçek GPS yolu: mahalle tabelası çıktı')
+tap('Konumu aç'); time.sleep(1.5); shot('03-izin'); tap('(?i)while using the app|Uygulama kullanıl'); wait('BATI MAHALLESİ',90); shot('04-kesfet'); step('sistem izin penceresi ve gerçek GPS yolu: mahalle tabelası çıktı')
 
-tap('^Profil$',last=True); scroll_to('^Bildirimler'); tap('^Bildirimler'); tap('Uygulama kapalıyken haber ver'); time.sleep(1); shot('05-bildirim-izni'); tap('^(Allow|İzin ver)$'); wait('Deneme bildirimi gönder'); shot('06-bildirim-acik'); tap('Deneme bildirimi gönder'); time.sleep(1.5)
-assert 'Bildirimler çalışıyor' in notes(), notes(); sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('07-deneme-bildirimi'); sh('cmd statusbar collapse'); time.sleep(1); step('bildirim izni ve deneme bildirimi')
-j=sh(f'dumpsys jobscheduler | grep -A25 "{PKG}/com.semtdas.app.NoticeJob"'); assert 'PERIODIC' in j and 'PERSISTED' in j, j[:800]; step('15 dakikalık sorgu kuruldu, yeniden başlatmada sürecek')
-
-back(); assert find('^Profil$'); back(); time.sleep(1); top=sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"'); assert PKG not in top, top; step('geri tuşu önce sayfayı, sonra uygulamayı kapattı')
-time.sleep(2); ping(); sql(f"insert into private.swipes (from_id,to_id,liked) values ('{emu}','{bora}',true)"); m=B('swipe',p_to=emu,p_like=True)['match_id']; B('send_message',p_match=m,p_body='gizli kalacak cümle'); job(); n=notes(); print(n)
-assert 'Yeni bir mesajın var.' in n and 'Yeni bir eşleşmen var.' in n and 'gizli' not in n and 'Bora' not in n, n; sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('08-arka-plan'); step('uygulama arkadayken mesaj ve eşleşme bildirimi geldi, ad ve metin yok')
-tap('Yeni bir mesajın var'); wait('Sıra sende',60); shot('09-bildirimden'); assert 'Yeni bir mesaj' not in notes(); step('bildirime dokununca Sohbetler açıldı, bildirim kalktı')
-B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(); step('uygulama açıkken bildirim çıkmadı')
-tap('^Bora'); wait('açıkken gelen'); field(0); shot('10-sohbet-klavye'); back(); back(); sh('input keyevent 3'); time.sleep(2)
-job(); assert not notes().strip() or 'mesaj' not in notes(), notes(); step('okunan mesaj için yeniden bildirim gelmedi')
-sql(f"with g as (insert into private.messages (match_id,sender,kind,body) values ('{m}','{bora}','meetup','Buluşma önerisi') returning id) insert into private.meetups (message_id,venue_id,starts_at,status) select g.id,(select id from private.venues where name='İnci Kahvesi'),now()+interval '40 minutes','accepted' from g"); job(); assert 'Buluşman yaklaşıyor: saat' in notes(), notes(); sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('11-bulusma'); sh('cmd statusbar collapse; service call notification 1'); step('yaklaşan buluşma hatırlatıldı')
-
-sh('cmd uimode night yes; settings put system font_scale 1.3'); sh(f'am force-stop {PKG}; am start -W -n {PKG}/com.semtdas.app.MainActivity'); wait('BATI MAHALLESİ',90); time.sleep(2); shot('12-koyu-buyuk'); tap('^Profil$',last=True); shot('13-koyu-profil'); step('koyu tema ve %130 yazı')
-sh('cmd uimode night no; settings put system font_scale 1.0'); time.sleep(2); wait('BATI MAHALLESİ',60)
-tap('^Profil$',last=True); tap('Fotoğraf ve yazı'); tap('Fotoğraf ekle|Fotoğraf seç'); time.sleep(3); top=sh('dumpsys activity activities | grep -m1 topResumedActivity'); shot('14-foto-secici'); print(top); assert 'photopicker' in top.lower() or 'photo' in top.lower() or 'documentsui' in top.lower(), top; back(); wait('Profili düzenle'); back(); step('telefonun fotoğraf seçicisi açıldı, geri dönüldü')
-scroll_to('Arkadaşını çağır'); tap('Arkadaşını çağır'); time.sleep(2.5); shot('15-paylas'); top=sh('dumpsys activity activities | grep -m1 topResumedActivity'); assert PKG+'/' not in top, top; back(); step('paylaş menüsü açıldı')
-scroll_to('^Çıkış yap'); tap('^Çıkış yap'); tap('^Çıkış yap$',cls='Button',last=True); wait('Giriş yap'); j=sh(f'dumpsys jobscheduler | grep "{PKG}/com.semtdas.app.NoticeJob" | grep "JOB #"',ok=True); assert not j.strip(), j; step('çıkışta sorgu durdu')
-c=crash(); assert PKG not in c, c[-3000:]; print('HATA YOK')
+def izin():
+    'bildirim izni ve deneme bildirimi'
+    tap('^Profil$',last=True); scroll_to('^Bildirimler'); tap('^Bildirimler'); tap('Uygulama kapalıyken haber ver'); time.sleep(1); shot('05-bildirim-izni'); tap('^(Allow|İzin ver)$'); wait('Deneme bildirimi gönder'); shot('06-bildirim-acik'); tap('Deneme bildirimi gönder'); time.sleep(1.5)
+    assert 'Bildirimler çalışıyor' in notes(), notes(); shade('07-deneme-bildirimi'); sh('cmd statusbar collapse'); time.sleep(1)
+def sorgu():
+    '15 dakikalık sorgu kuruldu, yeniden başlatmada sürecek'
+    j=sh(f'dumpsys jobscheduler | grep -A25 "{PKG}/com.semtdas.app.NoticeJob"'); assert 'PERIODIC' in j and 'PERSISTED' in j, j[:800]
+def geri():
+    'geri tuşu önce sayfayı, sonra uygulamayı kapattı'
+    back(); assert find('^Profil$'), 'sayfa kapanmadı'; back(); time.sleep(1); assert PKG not in on_top(), on_top()
+def arka():
+    'uygulama arkadayken mesaj ve eşleşme bildirimi geldi, ad ve metin yok; dokununca Sohbetler açıldı'
+    global m
+    sh('input keyevent 3'); time.sleep(3); ping(); sql(f"insert into private.swipes (from_id,to_id,liked) values ('{emu}','{bora}',true)"); m=B('swipe',p_to=emu,p_like=True)['match_id']; B('send_message',p_match=m,p_body='gizli kalacak cümle'); job(); n=notes(); print(n)
+    assert 'Yeni bir mesajın var.' in n and 'Yeni bir eşleşmen var.' in n and 'gizli' not in n and 'Bora' not in n, n; shade('08-arka-plan'); tap('Yeni bir mesajın var'); wait('Sıra sende',60); shot('09-bildirimden'); assert 'Yeni bir mesaj' not in notes(), 'bildirim kalkmadı'
+def acik():
+    'uygulama açıkken bildirim çıkmadı, sohbet klavyeyle birlikte görünüyor'
+    B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(), notes(); tap('^Sohbetler',last=True); tap('^Bora'); wait('açıkken gelen'); field(0); shot('10-sohbet-klavye')
+def okunan():
+    'okunan mesaj için yeniden bildirim gelmedi'
+    sh('input keyevent 3'); time.sleep(2); job(); assert 'mesaj' not in notes(), notes()
+def bulusma():
+    'yaklaşan buluşma hatırlatıldı'
+    sh('input keyevent 3'); sql(f"with g as (insert into private.messages (match_id,sender,kind,body) values ('{m}','{bora}','meetup','Buluşma önerisi') returning id) insert into private.meetups (message_id,venue_id,starts_at,status) select g.id,(select id from private.venues where name='İnci Kahvesi'),now()+interval '40 minutes','accepted' from g"); job(); assert 'Buluşman yaklaşıyor: saat' in notes(), notes(); shade('11-bulusma'); sh('cmd statusbar collapse')
+def koyu():
+    'koyu tema ve %130 yazı'
+    sh('cmd uimode night yes; settings put system font_scale 1.3'); home(); shot('12-koyu-buyuk'); tap('^Profil$',last=True); shot('13-koyu-profil')
+def foto():
+    'telefonun fotoğraf seçicisi açıldı, geri dönüldü'
+    sh('cmd uimode night no; settings put system font_scale 1.0'); home(); tap('^Profil$',last=True); tap('Fotoğraf ve yazı'); wait('Profili düzenle'); time.sleep(1); print([n[:3] for n in nodes()][:40]); tap('Fotoğraf ekle|Choose|Dosya seç'); time.sleep(3); shot('14-foto-secici'); top=on_top(); print(top); assert 'photo' in top.lower() or 'documentsui' in top.lower(), top; back(); wait('Profili düzenle')
+def paylas():
+    'paylaş menüsü açıldı'
+    home(); tap('^Profil$',last=True); scroll_to('Arkadaşını çağır'); tap('Arkadaşını çağır'); time.sleep(2.5); shot('15-paylas'); assert PKG+'/' not in on_top(), on_top(); back()
+def cikis():
+    'çıkışta sorgu durdu'
+    home(); tap('^Profil$',last=True); scroll_to('^Çıkış yap'); tap('^Çıkış yap'); tap('^Çıkış yap$',cls='Button',last=True); wait('Hesap aç'); time.sleep(1); j=sh(f'dumpsys jobscheduler | grep "JOB #" | grep "{PKG}/com.semtdas.app.NoticeJob"',ok=True); assert not j.strip(), j
+for f in (izin,sorgu,geri,arka,acik,okunan,bulusma,koyu,foto,paylas,cikis): part(f)
+c=crash(); assert PKG not in c, c[-3000:]
+if bad: raise SystemExit('GEÇMEYEN: '+', '.join(bad))
+print('HATA YOK')
