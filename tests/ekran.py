@@ -14,6 +14,14 @@ for(const e of top.querySelectorAll('button,h1,h2,input,textarea,select,a,p,b,sm
  if(e.tagName=='BUTTON'){if(!name(e))out.push('ADSIZ düğme '+e.className);if(Math.min(r.width,r.height)<40&&!e.closest('p,small,.balon,.uyari')&&!e.classList.contains('bag')&&!e.classList.contains('kisi-adi'))out.push('KÜÇÜK '+name(e)+' '+Math.round(r.width)+'x'+Math.round(r.height))}}
 // Bir kutunun kenarında kesilen ve kaydırarak da ulaşılamayan düğme
 for(const e of top.querySelectorAll('button')){const r=e.getBoundingClientRect();if(!r.width||e.closest('.arkada,.haber'))continue;let clip=H-b,ok=false,abs=getComputedStyle(e).position=='absolute';for(let p=e.parentElement;p;p=p.parentElement){const c=getComputedStyle(p),o=c.overflowY;if(abs&&c.position=='static')continue;abs=c.position=='absolute';if(/auto|scroll/.test(o)&&p.scrollHeight>p.clientHeight){ok=true;break}if(o!='visible')clip=Math.min(clip,p.getBoundingClientRect().bottom)}if(!ok&&r.top+r.height/2>clip)out.push('ULAŞILMAZ '+name(e))}
+// Ekran okuyucu ve klavye: en üst katmanın dışına çıkılamamalı, odak içeride olmalı, resim ve alanların adı olmalı
+const layer=sheet?sheet.closest('.perde'):pages.at(-1);const live='.bildirim,.haber,.cevrimdisi';
+if(layer){for(const e of document.querySelectorAll('button,input,textarea,select,a[href],iframe,h1,h2'))if(!layer.contains(e)&&!e.closest('[inert]')&&!e.closest(live))out.push('ARKADAN OKUNUR '+(name(e)||e.tagName));
+ if(!layer.contains(document.activeElement))out.push('ODAK DIŞARIDA '+document.activeElement.tagName)}
+for(const e of top.querySelectorAll('img'))if(!e.hasAttribute('alt'))out.push('ALT YOK '+e.src.slice(-20));
+for(const e of top.querySelectorAll('input,textarea,select'))if(!e.closest('[inert]')&&!(e.labels&&e.labels.length&&[...e.labels].some(l=>l.textContent.trim()))&&!e.getAttribute('aria-label'))out.push('ETİKETSİZ '+(e.placeholder||e.type));
+for(const e of top.querySelectorAll('.arkada button'))if(!e.closest('[inert],[aria-hidden=true]'))out.push('ARKA KART '+name(e));
+for(const e of top.querySelectorAll('svg'))if(e.getAttribute('aria-hidden')!='true'&&!e.getAttribute('aria-label'))out.push('SVG OKUNUR '+e.outerHTML.slice(0,40));
 for(const s of top.querySelectorAll('.kaydir,.kilitli')){if(s.scrollHeight<=s.clientHeight+1)continue;const o=s.scrollTop;s.scrollTop=1e6;const l=[...s.querySelectorAll('button,p,input')].filter(x=>x.getClientRects().length).at(-1);if(l&&l.getBoundingClientRect().bottom>H-b+.5)out.push('DİP '+name(l));s.scrollTop=o}
 if(document.documentElement.scrollWidth>W)out.push('YATAY TAŞMA');
 // Kontrast: yazının gerçek zemini bulunur; fotoğrafın üstündekiler atlanır.

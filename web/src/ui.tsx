@@ -74,15 +74,39 @@ export function Plate({ title, sub, active, children, onOpen }: { title: string;
 }
 
 export function Button({ busy, kind = 'ana', children, ...p }: { busy?: boolean; kind?: 'ana' | 'ikincil' | 'kirmizi' | 'sari' | 'duz' } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" {...p} disabled={busy || p.disabled} aria-busy={busy} className={`dugme ${kind} ${p.className ?? ''}`}>{busy ? <span className="donen" /> : children}</button>;
+  // Beklerken "disabled" yapılmaz: odak kaybolurdu. Basış yok sayılır, adı ekran okuyucuda kalır.
+  const click = (e: React.MouseEvent<HTMLButtonElement>) => { if (busy) { e.preventDefault(); e.stopPropagation(); } else p.onClick?.(e); };
+  return <button type="button" {...p} onClick={click} aria-disabled={busy || undefined} aria-busy={busy} className={`dugme ${kind} ${p.className ?? ''}`}>{busy ? <><span className="donen" aria-hidden="true" /><span className="gizli-yazi">{children}</span></> : children}</button>;
+}
+
+// Üst üste açılan sayfa ve çekmeceler. Yalnızca en üstteki kullanılabilir; altındakiler ekran okuyucuya ve
+// klavyeye kapanır (inert). Açılınca odak içeri girer, kapanınca açan düğmeye döner.
+const layers: HTMLElement[] = [], heads: (HTMLElement | null)[] = []; let shut: HTMLElement[] = [];
+const ALWAYS = '.bildirim,.haber,.cevrimdisi';
+function settle() {
+  shut.forEach((e) => { e.inert = false; }); shut = [];
+  for (let n = layers.at(-1); n?.parentElement && !n.classList.contains('app'); n = n.parentElement)
+    for (const s of n.parentElement.children as any as HTMLElement[]) if (s !== n && !s.inert && !s.matches(ALWAYS)) { s.inert = true; shut.push(s); }
+}
+// Basılan düğme ekrandan kalkarsa odak boşlukta kalmasın, katmanın başına gelsin.
+let last: Element | null = null;
+addEventListener('focusin', (e) => { last = e.target as Element; });
+addEventListener('focusout', () => setTimeout(() => { if (last?.isConnected && document.activeElement !== last) last = null; }));
+new MutationObserver(() => { if (last && !last.isConnected && layers.length && document.activeElement === document.body) { last = null; heads.at(-1)?.focus({ preventScroll: true }); } }).observe(document.documentElement, { childList: true, subtree: true });
+
+function useLayer(layer: React.RefObject<HTMLElement | null>, first: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const was = document.activeElement as HTMLElement | null, me = layer.current!;
+    layers.push(me); heads.push(first.current); settle(); first.current?.focus({ preventScroll: true });
+    return () => { const i = layers.indexOf(me); layers.splice(i, 1); heads.splice(i, 1); settle(); (was?.isConnected ? was : heads.at(-1))?.focus({ preventScroll: true }); };
+  }, []);
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: React.ReactNode }) {
   useBack(onClose);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { const was = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => was?.focus?.(); }, []);
+  const ref = useRef<HTMLDivElement>(null), layer = useRef<HTMLDivElement>(null); useLayer(layer, ref);
   return (
-    <div className="perde" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="perde" ref={layer} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="cekmece" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div className="cekmece-ust"><h2>{title}</h2><button type="button" className="ikon" onClick={onClose} aria-label="Kapat"><Icon n="carpi" /></button></div>
         {children}
@@ -93,9 +117,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
 
 export function Page({ title, onBack, right, children, foot, photo, onTitle }: { title: string; onBack(): void; right?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode; photo?: string; onTitle?(): void }) {
   useBack(onBack);
+  const layer = useRef<HTMLElement>(null), head = useRef<HTMLHeadingElement>(null); useLayer(layer, head);
   return (
-    <section className="sayfa" aria-label={title}>
-      <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button>{onTitle ? <h2><button type="button" className="baslik-kisi" onClick={onTitle} aria-label={`${title}, profilini gör`}>{photo && <img src={photo} alt="" />}{title}</button></h2> : <h2>{title}</h2>}{right ?? <span className="ikon" />}</div>
+    <section className="sayfa" aria-label={title} ref={layer}>
+      <div className="sayfa-ust"><button type="button" className="ikon" onClick={onBack} aria-label="Geri"><Icon n="geri" /></button>{onTitle ? <h2 tabIndex={-1} ref={head}><button type="button" className="baslik-kisi" onClick={onTitle} aria-label={`${title}, profilini gör`}>{photo && <img src={photo} alt="" />}{title}</button></h2> : <h2 tabIndex={-1} ref={head}>{title}</h2>}{right ?? <span className="ikon" />}</div>
       <div className={'kaydir' + (foot ? '' : ' dipte')}>{children}</div>
       {foot && <div className="sayfa-alt">{foot}</div>}
     </section>

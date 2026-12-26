@@ -6,7 +6,7 @@ import { PhotoPicker } from './profile-form';
 import type { Me, Venue, VenueDetail } from './types';
 import { Button, dist, Empty, Failed, Icon, Loading, Page, ReportSheet, Sheet, Star, left, useApp, useLoad, useNow } from './ui';
 
-const Rating = ({ v }: { v: Venue }) => (v.rating ? <span className="puan"><Star on />{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</span> : null);
+const Rating = ({ v }: { v: Venue }) => (v.rating ? <span className="puan"><Star on />{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}<span className="gizli-yazi"> puan</span></span> : null);
 
 export function VenueRow({ v }: { v: Venue }) {
   const { openVenue } = useApp();
@@ -89,7 +89,7 @@ export function VenuePage({ id, onBack }: { id: string; onBack(): void }) {
         : <><p className="ipucu orta-yazi">Mekâna {dist(v.distance_m)} uzaktasın. Check-in için orada olman gerekiyor.</p><Button kind="ikincil" busy={busy} onClick={recheck}>Konumumu yenile</Button></>)}>
       {failed ? <Failed text={failed} onRetry={reload} /> : !v ? <Loading /> : <div className="ic">
         <div className="mekan-ozet">{v.rating && <strong className="plaka">{Number(v.rating).toLocaleString('tr-TR', { minimumFractionDigits: 1 })}</strong>}
-          <div><div className="yildizlar" role="img" aria-label={v.rating ? `5 üzerinden ${v.rating}` : 'Henüz puan yok'}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={22} on={(v.rating ?? 0) >= n - 0.25} />)}</div>
+          <div><div className="yildizlar" role="img" aria-label={v.rating ? `5 üzerinden ${Number(v.rating).toLocaleString('tr-TR')} puan` : 'Henüz puan yok'}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={22} on={(v.rating ?? 0) >= n - 0.25} />)}</div>
             <p>{v.rating_count ? `${v.rating_count} kişi puanladı` : 'Henüz puan yok'}</p><p>{catText(v.category)}{v.neighborhood && `, ${v.neighborhood}`}</p></div></div>
         <div className="mekan-is"><a className="kaydet" href={directions(v, v.name)} target="_blank" rel="noreferrer"><Icon n="yol" size={20} />Yol tarifi</a>
         <button type="button" className="kaydet" aria-pressed={isSaved} onClick={save}><Icon n="yer" size={20} fill={isSaved} />{isSaved ? 'Listende' : 'Gitmek istiyorum'}</button></div>
@@ -123,7 +123,7 @@ function CheckInForm({ v, onClose, onDone }: { v: VenueDetail; onClose(): void; 
       <div className="yildiz-sec" role="radiogroup" aria-label="Puan">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} role="radio" aria-checked={rating === n} aria-label={`${n} yıldız`} onClick={() => setRating(rating === n ? 0 : n)}><Star on={n <= rating} size={38} /></button>)}</div>
       <label className="alan">Yorum (isteğe bağlı)<textarea rows={3} maxLength={280} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
       <div className="alan"><span>Fotoğraf <em>en fazla 3</em></span><PhotoPicker api={api} userId={me.id} value={photos} onChange={setPhotos} max={3} onBusy={setLoading} /></div>
-      <p className="ipucu">Puanın, yorumun ve fotoğrafların mekân sayfasında adınla görünür. Check-in 3 saat sonra biter.</p>
+      <p className="ipucu">Check-in 3 saat sürer. Bitince puanın, yorumun ve fotoğrafların mekân sayfasında adınla görünür; o ana kadar yalnızca oradakiler görür.</p>
       {err && <p className="hata" role="alert">{err}</p>}
       <Button kind="sari" busy={busy} disabled={loading} onClick={send}>{loading ? 'Fotoğraf yükleniyor' : 'Check-in yap'}</Button>
     </Sheet>

@@ -11,7 +11,7 @@ export function LookPage({ onBack }: { onBack(): void }) {
   return (
     <Page title="Görünüm" onBack={onBack}><div className="ic form">
       <div className="alan ilk-alan"><span>Tema</span><div className="secmeli">{([['sistem', 'Telefonla aynı'], ['acik', 'Açık'], ['koyu', 'Koyu']] as [Mode, string][]).map(([k, t]) => <button type="button" className="cip" key={k} aria-pressed={look.mode === k} onClick={() => set({ mode: k })}>{t}</button>)}</div></div>
-      <div className="alan"><span>Tabelanın rengi</span><div className="tabelalar">{Object.entries(PLATES).map(([k, [t, c]]) => <button type="button" key={k} style={{ background: c }} aria-pressed={look.plate === k} onClick={() => set({ plate: k })}><b className="plaka">{upper(t)}</b></button>)}</div></div>
+      <div className="alan"><span>Tabelanın rengi</span><div className="tabelalar">{Object.entries(PLATES).map(([k, [t, c]]) => <button type="button" key={k} style={{ background: c }} aria-label={t} aria-pressed={look.plate === k} onClick={() => set({ plate: k })}><b className="plaka">{upper(t)}</b></button>)}</div></div>
       <p className="ipucu">Yalnızca bu telefonda değişir. Check-in yaptığında tabela yine sarıya döner.</p></div></Page>
   );
 }

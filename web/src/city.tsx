@@ -62,7 +62,7 @@ export function CityChat({ matches, onBack, onSeen }: { matches: Match[]; onBack
         {log.map((g, i) => { const same = log[i - 1]?.user_id === g.user_id; return (
           <div key={g.id} className={'oda-satir' + (g.mine ? ' ben-yazdim' : '') + (same ? ' devam' : '') + (g.to_me ? ' bana' : '')}>
             {!g.mine && (same ? <span className="oda-foto" /> : <button type="button" className="oda-foto" aria-label={`${g.name}, profilini gör`} onClick={() => openPerson(g.user_id)}>{g.photo ? <img src={api.photoUrl(g.photo, true)} alt="" loading="lazy" /> : <span />}</button>)}
-            <div className={'balon' + (g.mine ? ' ben' : '')}>{!g.mine && !same && <button type="button" className="kisi-adi" onClick={() => openPerson(g.user_id)}>{g.name}, {g.age}</button>}<Body g={g} onPerson={openPerson} />
+            <div className={'balon' + (g.mine ? ' ben' : '')}>{!g.mine && !same && <button type="button" className="kisi-adi" onClick={() => openPerson(g.user_id)}>{g.name}, {g.age}</button>}{(g.mine || same) && <span className="gizli-yazi">{g.mine ? 'Sen' : g.name}:</span>}<Body g={g} onPerson={openPerson} />
               <small>{time(g.at)}{!g.mine && <button type="button" className="bag" onClick={() => reply(g)}>Yanıtla</button>}<button type="button" className="bag" onClick={() => (g.mine ? remove(g.id) : setReport(g.id))}>{g.mine ? 'Sil' : 'Şikayet et'}</button></small></div>
           </div>); })}
       </div>}

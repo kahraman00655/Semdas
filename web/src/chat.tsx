@@ -124,6 +124,7 @@ export function Chat({ match: m, onBack, onChange }: { match: Match; onBack(): v
           <React.Fragment key={g.id}>
             {(i === 0 || dayText(log[i - 1]!.at) !== dayText(g.at)) && <p className="gun"><span>{dayText(g.at)}</span></p>}
             <div className={'balon' + (g.mine ? ' ben' : '') + (g.gone ? ' gitti' : '')}>
+              <span className="gizli-yazi">{g.mine ? 'Sen' : m.name}:</span>
               {g.kind === 'meetup' && g.meetup && !g.gone ? <MeetupCard g={g} name={m.name} onChange={(x) => merge([x])} />
                 : g.kind === 'question' && g.question && !g.gone ? <QuestionCard g={g} name={m.name} onChange={(x) => merge([x])} />
                 : g.gone ? <p>{g.body}</p> : <button type="button" className={'balon-yazi' + (onlyEmoji(g.body) ? ' emoji' : '')} aria-expanded={picked === g.id} onClick={() => setPicked(picked === g.id ? null : g.id)}>{g.body}</button>}
