@@ -97,26 +97,30 @@ def arka():
     assert 'Yeni bir mesajın var.' in n and 'Yeni bir eşleşmen var.' in n and 'gizli' not in n and 'Bora' not in n, n; shade('08-arka-plan'); tap('Yeni bir mesajın var'); wait('Sıra sende',60); shot('09-bildirimden'); assert 'Yeni bir mesaj' not in notes(), 'bildirim kalkmadı'
 def acik():
     'uygulama açıkken bildirim çıkmadı, sohbet klavyeyle birlikte görünüyor'
-    B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(), notes(); tap('^Sohbetler',last=True); tap('^Bora'); wait('açıkken gelen'); field(0); shot('10-sohbet-klavye')
+    B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(), notes(); tap('^Sohbetler',last=True); tap('^Bora',last=True); wait('açıkken gelen'); time.sleep(1); field(0); shot('10-sohbet-klavye')
 def okunan():
     'okunan mesaj için yeniden bildirim gelmedi'
     sh('input keyevent 3'); time.sleep(2); job(); assert 'mesaj' not in notes(), notes()
 def bulusma():
     'yaklaşan buluşma hatırlatıldı'
     sh('input keyevent 3'); sql(f"with g as (insert into private.messages (match_id,sender,kind,body) values ('{m}','{bora}','meetup','Buluşma önerisi') returning id) insert into private.meetups (message_id,venue_id,starts_at,status) select g.id,(select id from private.venues where name='İnci Kahvesi'),now()+interval '40 minutes','accepted' from g"); job(); assert 'Buluşman yaklaşıyor: saat' in notes(), notes(); shade('11-bulusma'); sh('cmd statusbar collapse')
+def zorla():
+    'zorla durdurulup yeniden açılınca bildirim sorgusu yeniden kuruldu'
+    sh(f'am force-stop {PKG}'); time.sleep(1); find_job=lambda: sh(f'dumpsys jobscheduler | grep "JOB #" | grep "{PKG}/com.semtdas.app.NoticeJob"',ok=True).strip(); assert not find_job(), 'beklenen: Android sorguyu siler'; home(); assert find_job(), 'sorgu yok'
 def koyu():
     'koyu tema ve %130 yazı'
     sh('cmd uimode night yes; settings put system font_scale 1.3'); home(); shot('12-koyu-buyuk'); tap('^Profil$',last=True); shot('13-koyu-profil')
 def foto():
-    'telefonun fotoğraf seçicisi açıldı, geri dönüldü'
-    sh('cmd uimode night no; settings put system font_scale 1.0'); home(); tap('^Profil$',last=True); tap('Fotoğraf ve yazı'); wait('Profili düzenle'); time.sleep(1); print([n[:3] for n in nodes()][:40]); tap('Fotoğraf ekle|Choose|Dosya seç'); time.sleep(3); shot('14-foto-secici'); top=on_top(); print(top); assert 'photo' in top.lower() or 'documentsui' in top.lower(), top; back(); wait('Profili düzenle')
+    'telefonun fotoğraf seçicisinden fotoğraf eklendi ve kaydedildi'
+    Image.new('RGB',(3000,4000),(30,60,140)).save('/tmp/foto.jpg'); adb('push','/tmp/foto.jpg','/sdcard/Pictures/foto.jpg'); sh('content call --uri content://media --method scan_volume --arg external_primary'); sh('cmd uimode night no; settings put system font_scale 1.0'); home(); tap('^Profil$',last=True); tap('Fotoğraf ve yazı'); wait('Profili düzenle'); time.sleep(1); tap('Fotoğraf ekle|Choose|Dosya seç'); time.sleep(3); shot('14-foto-secici'); top=on_top(); assert 'photo' in top.lower() or 'documentsui' in top.lower(), top; tap('(?i)^photo taken|^Photo'); time.sleep(1); add=find('(?i)^add|^done|^select$'); add and tap('(?i)^add|^done|^select$'); wait('Profili düzenle'); time.sleep(4); shot('16-foto-eklendi'); scroll_to('Değişiklikleri kaydet'); tap('Değişiklikleri kaydet'); wait('Değişiklikler kaydedildi|^Profil$'); time.sleep(2)
+    n=json.loads(urllib.request.urlopen(urllib.request.Request(URL+'/test/sor',f"select count(*)::int n from private.profile_photos where user_id='{emu}' and not hidden".encode())).read())[0]['n']; assert n==2, f'fotoğraf sayısı {n}'
 def paylas():
     'paylaş menüsü açıldı'
     home(); tap('^Profil$',last=True); scroll_to('Arkadaşını çağır'); tap('Arkadaşını çağır'); time.sleep(2.5); shot('15-paylas'); assert PKG+'/' not in on_top(), on_top(); back()
 def cikis():
     'çıkışta sorgu durdu'
     home(); tap('^Profil$',last=True); scroll_to('^Çıkış yap'); tap('^Çıkış yap'); tap('^Çıkış yap$',cls='Button',last=True); wait('Hesap aç'); time.sleep(1); j=sh(f'dumpsys jobscheduler | grep "JOB #" | grep "{PKG}/com.semtdas.app.NoticeJob"',ok=True); assert not j.strip(), j
-for f in (izin,sorgu,geri,arka,acik,okunan,bulusma,koyu,foto,paylas,cikis): part(f)
+for f in (izin,sorgu,geri,arka,acik,okunan,bulusma,zorla,koyu,foto,paylas,cikis): part(f)
 c=crash(); assert PKG not in c, c[-3000:]
 if bad: raise SystemExit('GEÇMEYEN: '+', '.join(bad))
 print('HATA YOK')

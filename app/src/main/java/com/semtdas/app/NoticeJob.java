@@ -57,8 +57,14 @@ public final class NoticeJob extends JobService {
     /** Sunucu adresi yoksa (deneme modu) sorgu kurulmaz, yalnızca deneme bildirimi çalışır. */
     static void start(Context c, String url, String key, String token) {
         box(c).edit().putBoolean("acik", true).putString("adres", url).putString("anahtar", key).putString("belirtec", token).putLong("goruldu", now()).apply();
-        if (!url.startsWith("https://")) return;
-        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(JOB, new ComponentName(c, NoticeJob.class))
+        plan(c);
+    }
+
+    /** Uygulama ayarlardan zorla durdurulursa Android sorguyu siler; her açılışta eksikse yeniden kurulur. */
+    private static void plan(Context c) {
+        JobScheduler jobs = c.getSystemService(JobScheduler.class);
+        if (!box(c).getString("adres", "").startsWith("https://") || jobs.getPendingJob(JOB) != null) return;
+        jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(c, NoticeJob.class))
                 .setPeriodic(JobInfo.getMinPeriodMillis()).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
     }
 
@@ -77,8 +83,10 @@ public final class NoticeJob extends JobService {
     static void seen(Context c, boolean onScreen) {
         visible = onScreen;
         if (!box(c).getBoolean("acik", false)) return;
-        if (onScreen) manager(c).cancel(NEWS);
-        else box(c).edit().putLong("goruldu", now()).apply();
+        if (onScreen) {
+            manager(c).cancel(NEWS);
+            plan(c);
+        } else box(c).edit().putLong("goruldu", now()).apply();
     }
 
     static void test(Context c) {
