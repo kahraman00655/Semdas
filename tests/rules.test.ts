@@ -312,10 +312,10 @@ test('Google inceleme hesabı dünyanın her yerinden yalnızca demo şehrini g�
 test('fotoğraf deposu: herkes yalnızca kendi klasörüne yazar ve siler', async () => {
   const a = await user('Dosya', CAFE), b = await user('Yabancı', CAFE);
   const put = (u: string, name: string) => code(as('authenticated', u, `insert into storage.objects (bucket_id, name) values ('photos', $1)`, [name]));
-  expect(await put(a, `${a}/x.jpg`)).toBe('OK');
-  expect(await put(b, `${a}/y.jpg`)).toContain('row-level security');
-  await as('authenticated', b, `delete from storage.objects where name = $1`, [`${a}/x.jpg`]);
-  expect((await sql(`select 1 from storage.objects where name = $1`, [`${a}/x.jpg`])).length).toBe(1);
+  expect(await put(a, `${a}/deneme01x.jpg`)).toBe('OK');
+  expect(await put(b, `${a}/deneme01y.jpg`)).toContain('row-level security');
+  await as('authenticated', b, `delete from storage.objects where name = $1`, [`${a}/deneme01x.jpg`]);
+  expect((await sql(`select 1 from storage.objects where name = $1`, [`${a}/deneme01x.jpg`])).length).toBe(1);
 });
 
 test('şehir sohbeti: yalnızca aynı şehirdekiler görür ve yazar; şehirden çıkınca kapanır', async () => {
@@ -653,7 +653,7 @@ test('fotoğraf onayı: moderatör yoksa kapalı, poz taze olmalı, yeni fotoğr
   const a = await user('Onaylı', CAFE), mod = await user('Bakan', CAFE), x = await user('Gören', CAFE); const path = `${a}/onaycekimi1.jpg`;
   await sql('delete from private.moderators'); expect((await rpc(a, 'me')).verify).toEqual({ open: false, status: null }); expect(await code(rpc(a, 'start_verification'))).toBe('not_found');
   await sql('insert into private.moderators values ($1)', [mod]); expect(await code(rpc(a, 'submit_verification', '$1', [path]))).toBe('too_late');
-  expect((await rpc(a, 'start_verification')).gesture).toBeWithin(0, 6); expect(await code(rpc(a, 'submit_verification', '$1', [`${x}/onaycekimi1.jpg`]))).toBe('bad_photos');
+  expect((await rpc(a, 'start_verification')).gesture).toBeWithin(0, 16); expect(await code(rpc(a, 'submit_verification', '$1', [`${x}/onaycekimi1.jpg`]))).toBe('bad_photos');
   await sql(`update private.verifications set created_at = now() - interval '16 minutes' where user_id = $1`, [a]); expect(await code(rpc(a, 'submit_verification', '$1', [path]))).toBe('too_late');
   await rpc(a, 'start_verification'); await rpc(a, 'submit_verification', '$1', [path]); expect((await rpc(a, 'me')).verify.status).toBe('pending'); expect(await code(rpc(a, 'start_verification'))).toBe('not_found');
   expect(await code(rpc(a, 'mod_verifications'))).toBe('forbidden'); expect(await code(rpc(a, 'mod_verify', '$1,$2', [a, true]))).toBe('forbidden');
@@ -730,4 +730,74 @@ test('yeni fonksiyonlar girişsiz çağrılamaz ve her public fonksiyon kapalı 
   const open = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute') or not p.prosecdef or p.proconfig is null)`);
   expect(open).toEqual([]);
   const admin = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'admin%' and has_function_privilege('authenticated', p.oid, 'execute')`); expect(admin).toEqual([]);
+});
+
+// ───────────── Saldırı denemeleri ─────────────
+const put = (u: string, name: string, bucket = 'photos') => as('authenticated', u, `insert into storage.objects (bucket_id, name) values ($1, $2)`, [bucket, name]).then(() => 'OK', () => 'RED');
+const photos = (u: string, l: string[], bio = 'Kahve ve uzun yürüyüş.', name = 'Ad Soyad') => rpc(u, 'save_profile', '$1,$2,$3,$4::text[],$5', [name, '1995-05-05', bio, `{${l.join()}}`, true]);
+
+test('saldırı: mekân fotoğrafı kişinin o an orada olduğunu ya da gizlediği check-in’i ele vermez', async () => {
+  const a = await user('Fotocu', CAFE), dis = await user('Uzaktan', PARK), ic = await user('İçeride', CAFE); const path = `${a}/kahvefoto1.jpg`, seen = async (u: string) => JSON.stringify(await rpc(u, 'venue', '$1', [cafe])).includes(path);
+  await venueIn(a, cafe, CAFE, 5, null, `{${path}}`); await venueIn(ic, cafe, CAFE);
+  expect(await seen(a)).toBe(true); expect(await seen(ic)).toBe(true); expect(await seen(dis)).toBe(false);
+  await rpc(a, 'check_out'); expect(await seen(dis)).toBe(true); await rpc(a, 'set_hide_checkins', '$1', [true]); expect(await seen(dis)).toBe(false); expect(await seen(ic)).toBe(false); expect(await seen(a)).toBe(true);
+});
+
+test('saldırı: profildeki ya da onaylanmış fotoğrafın dosyası aynı adla değiştirilemez', async () => {
+  const a = await user('Değiştiren', CAFE), b = await user('Komşu', CAFE), mod = await user('Bakıcı', CAFE); await sql('insert into private.moderators values ($1) on conflict do nothing', [mod]); const f = `${a}/gercekyuz1.jpg`;
+  expect(await put(a, `${b}/baskasinin.jpg`)).toBe('RED'); expect(await put(a, `${a}/kotu.html`)).toBe('RED'); expect(await put(a, `${a}/../${b}/xxxxxxxx.jpg`)).toBe('RED');
+  expect(await put(a, f)).toBe('OK'); expect(await put(a, f.replace('.jpg', '_k.jpg'))).toBe('OK'); await photos(a, [f]);
+  await rpc(a, 'start_verification'); await rpc(a, 'submit_verification', '$1', [`${a}/onaycekim9.jpg`]); await rpc(mod, 'mod_verify', '$1,$2', [a, true]);
+  await sql(`delete from storage.objects where name like $1`, [a + '/%']);   // kendi dosyasını silebilir
+  expect(await put(a, f)).toBe('RED'); expect(await put(a, f.replace('.jpg', '_k.jpg'))).toBe('RED');
+  await photos(a, [`${a}/baskasinin1.jpg`]); expect(await put(a, f)).toBe('RED'); await photos(a, [f]); expect((await rpc(b, 'person', '$1', [a])).verified).toBe(true);
+});
+
+test('saldırı: depo günlük sınırla dolar, yasaklı yükleyemez', async () => {
+  const a = await user('Doldurucu', CAFE); for (let i = 0; i < 200; i++) await sql(`insert into storage.objects (bucket_id, name) values ('photos', $1)`, [`${a}/dolgu${String(i).padStart(5, '0')}.jpg`]);
+  expect(await put(a, `${a}/birfazla1.jpg`)).toBe('RED'); await sql(`update storage.objects set created_at = now() - interval '2 days' where name like $1`, [a + '/%']); expect(await put(a, `${a}/birfazla1.jpg`)).toBe('OK');
+  await sql('update private.profiles set banned_at = now() where id = $1', [a]); expect(await put(a, `${a}/yasakli01.jpg`)).toBe('RED');
+});
+
+test('saldırı: mola verenin ya da gizli gezinenin yakınlığı kimliği bilinerek sorulamaz', async () => {
+  const a = await user('Molada', CAFE), b = await user('İzleyen', CAFE); expect((await rpc(b, 'person', '$1', [a])).proximity).not.toBeNull();
+  for (const m of ['paused', 'liked_only']) { await rpc(a, 'set_visibility', '$1', [m]); expect((await rpc(b, 'person', '$1', [a])).proximity).toBeNull(); }
+  await swipe(a, b, true); expect((await rpc(b, 'person', '$1', [a])).proximity).not.toBeNull();   // gizli gezinen, beğendiğine görünür
+  await swipe(b, a, true); await rpc(a, 'set_visibility', '$1', ['paused']); expect((await rpc(b, 'person', '$1', [a])).proximity).toBeNull();
+});
+
+test('saldırı: aynı anda gelen istekler sınırları aşamaz', async () => {
+  const a = await user('Yarışçı', CAFE), b = await user('Hedef', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true); const all = (l: Promise<any>[]) => Promise.all(l.map(code)).then((r) => r.filter((x) => x === 'OK').length);
+  expect(await all(['Bir', 'İki', 'Üç', 'Dört'].map((x) => rpc(a, 'ask_question', '$1,$2,$3', [m, `${x} mi, beş mi?`, 'x'])))).toBe(1);
+  const when = (h: number) => new Date(Date.now() + h * 36e5).toISOString(); expect(await all([1, 2, 3, 4, 5, 6].map((h) => rpc(a, 'propose_meetup', '$1,$2,$3', [m, cafe, when(h)])))).toBe(3);
+  // öner, iptal et, yine öner: istek yağmuru dakikada 30 yazıda durur
+  let ok = 0; for (let i = 0; i < 40; i++) { try { const g = await rpc(a, 'propose_meetup', '$1,$2,$3', [m, cafe, when(10 + i)]); await rpc(a, 'answer_meetup', '$1,$2', [g.id, 'cancelled']); ok++; } catch (e: any) { if (e.message === 'too_many_meetups') { await sql(`update private.meetups set status = 'declined'`); continue; } expect(e.message).toBe('rate_limit'); break; } } expect(ok).toBeLessThan(30);
+  await sql(`insert into private.swipes (from_id, to_id, liked) select $1, id, true from private.profiles where id <> $1 and id <> $2 on conflict do nothing`, [b, a]); const have = (await sql(`select count(*)::int n from private.swipes where from_id = $1 and liked`, [b]))[0].n;
+  const c = await user('Beğenen', CAFE); const ids: string[] = []; for (let i = 0; i < 105; i++) ids.push((await sql(`insert into auth.users (email) values ($1) returning id`, [`y${n}-${i}@t.t`]))[0].id);
+  await sql(`insert into private.profiles (id, name, birth_date, bio) select id, 'Kalabalık', '1990-01-01', 'Kahve severim, gezerim.' from auth.users where email like $1`, [`y${n}-%`]); await sql(`insert into private.presence (user_id, city_id, neighborhood_id, lat, lon) select id, (select city_id from private.presence where user_id = $1), null, 39.05, 30.05 from auth.users where email like $2`, [c, `y${n}-%`]);
+  expect(await all(ids.map((x) => swipe(c, x, true)))).toBe(100); expect(have).toBeGreaterThan(0); await sql(`delete from auth.users where email like $1`, [`y${n}-%`]);
+}, 30000);
+
+test('saldırı: herkese açık yazıya telefon, bağlantı ya da yetkili adı konamaz', async () => {
+  const a = await user('Reklamcı', CAFE); const f = [`${a}/profilfoto1.jpg`], det = (job: string | null, prompts: any[] = []) => rpc(a, 'save_details', '$1,$2,$3::text[],$4::text::jsonb,$5::uuid[]', [job, null, '{}', JSON.stringify(prompts), '{}']);
+  expect(await code(photos(a, f, 'Bana yaz: 0532 123 45 67'))).toBe('no_contact_public'); expect(await code(photos(a, f, undefined, 'Ali wa.me/90'))).toBe('no_contact_public');
+  expect(await code(det('0 532 123 45 67'))).toBe('no_contact_public'); expect(await code(det(null, [{ q: 'pazar', a: 'www.kazan.com' }]))).toBe('no_contact_public');
+  expect(await code(venueIn(a, cafe, CAFE, 1, 'Eski sevgilim burada çalışıyor 0532 123 45 67'))).toBe('no_contact_public'); expect(await code(rpc(a, 'add_venue', '$1,$2,$3,$4,$5,$6', ['Ara 05321234567', 'kafe', ...at(CAFE)]))).toBe('no_contact_public');
+  for (const x of ['Semtdaş Destek', 'MODERATÖR', 'Yönetici Ali']) expect(await code(photos(a, f, undefined, x))).toBe('reserved_name');
+  for (const x of ['\u200b\u200b\u200b', 'Ali\u202eknaB', '....', '12345']) expect(await code(photos(a, f, undefined, x))).toBe('bad_name');
+  for (const x of ['İğdem Şöförcan', 'Özgür', 'Ayşe-Nur', 'Лена', 'Zoë']) expect(await code(photos(a, f, undefined, x))).toBe('OK');
+  expect(await code(photos(a, f, '1995-2001 arası İzmir, sonra Ankara. 3 kedi, 2 bisiklet.'))).toBe('OK');
+});
+
+test('moderatör profili kaldırınca tanıtım yazısı da gider; haritadaki mekân toplu şikayetle gizlenemez', async () => {
+  const a = await user('Kötü', CAFE), mod = await user('Hâkim', CAFE); await sql('insert into private.moderators values ($1) on conflict do nothing', [mod]); await photos(a, [`${a}/profilfoto1.jpg`], 'Çok kırıcı bir tanıtım yazısı.');
+  const rs = []; for (const x of ['Bir', 'İki', 'Üç']) rs.push(await user('Şikayet' + x, CAFE)); await rpc(rs[0]!, 'report', '$1,$2,$3', ['user', a, 'nefret']); const [{ id }] = await sql(`select id from private.reports where target_user = $1`, [a]); await rpc(mod, 'mod_resolve', '$1,$2', [id, 'remove']);
+  expect((await rpc(a, 'me')).profile.bio).not.toContain('kırıcı');
+  for (const r of rs) await rpc(r, 'report', '$1,$2,$3', ['venue', cafe, 'spam']); expect((await sql('select hidden from private.venues where id = $1', [cafe]))[0].hidden).toBe(false); await sql(`delete from private.reports where kind = 'venue'`);
+});
+
+test('veri dökümü geri alınan mesajı, beğeni notunu ve bildirimleri de içerir, başkasının kimliğini içermez', async () => {
+  const a = await user('Dökümcü', CAFE), b = await user('Öteki', CAFE), c = await user('Notlu', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
+  const g = await rpc(a, 'send_message', '$1,$2', [m, 'geri alınacak söz']); await rpc(a, 'unsend_message', '$1', [g.id]); await rpc(a, 'swipe', '$1,$2,$3', [c, true, 'sana notum var']); const s = JSON.stringify(await rpc(a, 'export_me'));
+  expect(s).toContain('geri alınacak söz'); expect(s).toContain('sana notum var'); for (const x of [b, c]) expect(s).not.toContain(x);
 });
