@@ -14,10 +14,11 @@ import { Button, Confirm, Empty, Failed, Icon, Loading, Page, reasonText, useApp
 const LEGAL: Record<string, string> = { kosullar: 'Kullanım koşulları', gizlilik: 'Gizlilik', 'cocuk-guvenligi': 'Çocuk güvenliği' };
 export const Legal = ({ page, onBack }: { page: string; onBack(): void }) => <Page title={LEGAL[page]} onBack={onBack}><iframe className="yasal" title={LEGAL[page]} src={`yasal/${page}.html`} onLoad={(e) => { const d = (e.target as HTMLIFrameElement).contentDocument; if (d) d.documentElement.dataset.tema = document.documentElement.dataset.tema; }} /></Page>;
 
+// Bileşenin içinde tanımlanmaz: her yenilemede baştan kurulur, parmak basılıyken yenilenirse dokunuş kaybolurdu.
+const Row = ({ to, open, children }: { to: string; open(view: string): void; children: React.ReactNode }) => <li><button type="button" onClick={() => open(to)}><span className="orta">{children}</span><Icon n="ileri" size={18} /></button></li>;
 export function MeScreen() {
   const { me, api, call, setMe, toast, openPerson, place } = useApp();
   const [view, setView] = useState(''); const p = me.profile!; const save = useExport(); const invite = useInvite(); const steps = missing(p), gaps = steps.filter((x) => !x[1]);
-  const Row = ({ to, children }: { to: string; children: React.ReactNode }) => <li><button type="button" onClick={() => setView(to)}><span className="orta">{children}</span><Icon n="ileri" size={18} /></button></li>;
   const remove = async () => {
     try {
       // Önce dosyalar, sonra hesap: hesap silinince dosya silme yetkisi kalmaz.
@@ -29,19 +30,19 @@ export function MeScreen() {
     <div className="kaydir ic">
       <div className="ben"><img src={api.photoUrl(p.photos[0], true)} alt="Profil fotoğrafın" /><div><h2 className="plaka">{p.name}<span className="kapi-no">{p.age}</span><Verified on={me.verify?.status === 'approved'} /></h2><p>{p.bio}</p></div></div>
       <button type="button" className="plan-satir" onClick={() => setView('plan')}><Icon n="takvim" /><span className="orta">{p.status ? <><b>{p.status}</b><small>Planın 24 saat görünür. Değiştirmek için dokun.</small></> : <><b>Bugün ne yapıyorsun?</b><small>Planını paylaş, eşlik eden çıksın.</small></>}</span></button>
-      {gaps.length > 0 && <button type="button" className="doluluk" onClick={() => setView(gaps[0]![0] === '3 fotoğraf' ? 'duzenle' : 'ayrinti')}><b>Profilinin {steps.length - gaps.length}/{steps.length} bölümü dolu</b><span className="doluluk-cubuk">{steps.map(([k, ok]) => <i key={k} className={ok ? 'on' : ''} />)}</span><small>Sırada: {gaps[0]![0]} ekle</small></button>}
+      {gaps.length > 0 && <button type="button" className="doluluk" onClick={() => setView(gaps[0]![0] === '3 fotoğraf' ? 'duzenle' : 'ayrinti')}><b>Profilinin {steps.length - gaps.length}/{steps.length} bölümü dolu</b><span className="doluluk-cubuk">{steps.map(([k], i) => <i key={k} className={i < steps.length - gaps.length ? 'on' : ''} />)}</span><small>Sırada: {gaps[0]![0]} ekle</small></button>}
       <div className="ikili"><Button kind="ikincil" onClick={() => setView('duzenle')}>Fotoğraf ve yazı</Button><Button kind="ikincil" onClick={() => setView('ayrinti')}>Ayrıntılar</Button></div>
       {place?.in_city && <Button kind="duz" onClick={() => openPerson(me.id)}>Başkaları nasıl görüyor?</Button>}
       <ul className="liste ayarlar">
-        <Row to="gecmis"><b>Check-in geçmişim ve rozetlerim</b></Row>
+        <Row open={setView} to="gecmis"><b>Check-in geçmişim ve rozetlerim</b></Row>
         <li><button type="button" onClick={() => setView('gorunurluk')}><span className="orta"><b>Görünürlük</b><small>{modeText(me.visibility)}</small></span><Icon n="ileri" size={18} /></button></li>
         {me.verify?.open && <li><button type="button" onClick={() => setView('onay')}><span className="orta"><b>Fotoğraf onayı</b><small>{me.verify.status ? VERIFY[me.verify.status] : 'Gerçekten sen olduğunu göster'}</small></span><Icon n="ileri" size={18} /></button></li>}
-        <Row to="gorunum"><b>Görünüm ve tema</b></Row>
+        <Row open={setView} to="gorunum"><b>Görünüm ve tema</b></Row>
         <li><label><span className="orta"><b>Check-in’lerimi gizle</b><small>Açıkken kimse seni “aynı mekânda” ya da mekân sayfalarında görmez.</small></span>
           <input type="checkbox" role="switch" checked={!!me.hide_checkins} onChange={async (e) => { const on = e.target.checked; setMe({ ...me, hide_checkins: on }); try { await call('set_hide_checkins', { p_hide: on }); } catch (x) { setMe({ ...me, hide_checkins: !on }); toast(textOf(x)); } }} /></label></li>
         {me.filters && <li><button type="button" onClick={() => setView('tercih')}><span className="orta"><b>Keşfet tercihleri</b><small>{filterText(me.filters)}</small></span><Icon n="ileri" size={18} /></button></li>}
-        {me.moderator && <><Row to="moderasyon"><b>Şikayetleri incele</b></Row><Row to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
-        <Row to="guven"><b>Güvenli buluşma</b></Row><Row to="engel"><b>Engellediklerim</b></Row><Row to="sikayetlerim"><b>Şikayetlerim ve sonuçları</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
+        {me.moderator && <><Row open={setView} to="moderasyon"><b>Şikayetleri incele</b></Row><Row open={setView} to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
+        <Row open={setView} to="guven"><b>Güvenli buluşma</b></Row><Row open={setView} to="engel"><b>Engellediklerim</b></Row><Row open={setView} to="sikayetlerim"><b>Şikayetlerim ve sonuçları</b></Row><Row open={setView} to="gizlilik"><b>Gizlilik</b></Row><Row open={setView} to="kosullar"><b>Kullanım koşulları</b></Row><Row open={setView} to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
         <li><button type="button" onClick={invite}><span className="orta"><b>Arkadaşını çağır</b><small>Şehrin kalabalıklaşsın</small></span></button></li>
         <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Profilin, yazdıkların ve check-in’lerin, tek dosyada</small></span></button></li>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>

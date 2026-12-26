@@ -32,6 +32,8 @@ const done=new Set();for(const e of top.querySelectorAll('*')){if(![...e.childNo
  const f=rgb(s.color).slice(0,3),g=bg(e),a=lum(f),z=lum(g),k=(Math.max(a,z)+.05)/(Math.min(a,z)+.05),px=parseFloat(s.fontSize),big=px>=24||(px>=18.6&&+s.fontWeight>=700);if(/^\p{Extended_Pictographic}/u.test(e.textContent.trim()))continue;
  if(k<(big?3:4.5)){const m='KONTRAST '+k.toFixed(1)+' '+name(e);if(!done.has(m)){done.add(m);out.push(m)}}}
 return out}"""
+# Ekran yenilenince (15 saniyede bir olur) görünen düğmeler yeniden yaratılmamalı: parmak basılıyken olursa dokunuş kaybolur.
+STABLE="""async()=>{const b=[...document.querySelectorAll('button')].filter(e=>e.getClientRects().length&&!e.closest('[inert],.haber,.balon,.mesajlar'));dispatchEvent(new Event('semtdas:baglandi'));await new Promise(r=>setTimeout(r,350));return b.filter(e=>!e.isConnected).map(e=>'YENİDEN KURULDU '+(e.textContent||e.getAttribute('aria-label')||'').trim().slice(0,28))}"""
 SETUP=f"""addEventListener('DOMContentLoaded',()=>{{const r=document.documentElement.style;r.setProperty('--ust','{TOP}px');r.setProperty('--alt','{BOT}px')}});
 try{{localStorage.setItem('semtdas.gorunum',JSON.stringify({{mode:'{TEMA}',plate:'{TABELA}'}}))}}catch(e){{}}"""
 with sync_playwright() as p:
@@ -43,7 +45,7 @@ with sync_playwright() as p:
         # Android yazı büyütmesi WebView'da text-size-adjust ile gelir; aynı etkiyi tüm punto değerlerini çarparak denetle.
         if OLCEK!=1: pg.evaluate("k=>{for(const s of document.styleSheets)for(const r of s.cssRules){const w=r=>{if(r.cssRules&&!r.style)[...r.cssRules].forEach(w);if(r.style){const f=r.style.fontSize;if(/px|vw|calc|min/.test(f))r.style.fontSize=`calc((${f})*${k})`}};document.documentElement.style.setProperty('--yazi',k);w(r)}document.body.style.fontSize=16*k+'px'}",OLCEK)
         def look(n):
-            pg.wait_for_timeout(260); r=pg.evaluate(CHECK,[TOP,BOT]); pg.screenshot(path=f'{OUT}/{n}.png'); print(('✗ ' if r else '✓ ')+n,r or ''); bad.extend(r)
+            pg.wait_for_timeout(260); r=pg.evaluate(CHECK,[TOP,BOT]); r+=(pg.evaluate(STABLE) if OLCEK==1 and EN==360 and BOY==780 else []); pg.screenshot(path=f'{OUT}/{n}.png'); print(('✗ ' if r else '✓ ')+n,r or ''); bad.extend(r)
         btn=lambda n,**k: pg.get_by_role('button',name=n,**k); back=lambda: btn('Geri',exact=True).last.click(); tab=lambda n: btn(re.compile('^'+n)).last.click()
         end=lambda: pg.locator('.sayfa .kaydir').last.evaluate('e=>e.scrollTo(0,1e6)')
         if enter=='false':
