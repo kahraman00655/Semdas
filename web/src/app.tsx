@@ -33,6 +33,8 @@ export function App({ api }: { api: Backend }) {
   const lastPing = useRef(0); const pinging = useRef<Promise<void> | null>(null); const noteTimer = useRef<any>(0);
   const now = useNow(20000);
 
+  // Kişi başka bir şeye dokununca bildirim çekilir; yeni açılan sayfanın düğmesini örtmesin.
+  useEffect(() => { if (!note) return; const hide = () => setNote(''); addEventListener('pointerdown', hide); return () => removeEventListener('pointerdown', hide); }, [note]);
   const toast = useCallback((t: string) => { setNote(t); clearTimeout(noteTimer.current); noteTimer.current = setTimeout(() => setNote(''), 3500); }, []);
   const loadMe = useCallback(async () => { setBoot(''); try { setMe(await api.rpc<Me>('me')); } catch (e) { setBoot(textOf(e)); } }, [api]);
 

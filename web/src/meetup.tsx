@@ -19,7 +19,7 @@ export function MeetupSheet({ matchId, name, onClose, onSent }: { matchId: strin
   const [q, setQ] = useState(''); const [venue, setVenue] = useState<Venue | null>(null); const [time, setTime] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [list, reload, , failed] = useLoad<Venue[]>(() => call('find_venues', { p_query: q, p_category: null, p_sort: 'near' }), [q]);
   const sat = (6 - new Date().getDay() + 7) % 7 || 7;
-  const quick = ([['Bugün 19:00', at(0, 19)], ['Yarın 19:00', at(1, 19)], ['Cumartesi 14:00', at(sat, 14)]] as [string, Date][]).filter(([, d]) => +d > Date.now());
+  const quick = ([['Bugün 19:00', at(0, 19)], ['Yarın 19:00', at(1, 19)], [sat === 7 ? 'Haftaya cumartesi 14:00' : 'Cumartesi 14:00', at(sat, 14)]] as [string, Date][]).filter(([, d]) => +d > Date.now());
   const send = async () => {
     setBusy(true); setErr('');
     try { onSent(await call<Message>('propose_meetup', { p_match: matchId, p_venue: venue!.id, p_at: new Date(time).toISOString() })); } catch (e) { setErr(textOf(e)); setBusy(false); }
