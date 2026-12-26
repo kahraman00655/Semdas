@@ -90,7 +90,7 @@ public final class NoticeJob extends JobService {
     }
 
     static void test(Context c) {
-        show(c, NEWS, c.getString(R.string.bildirim_deneme));
+        show(c, NEWS, c.getString(R.string.bildirim_deneme), c.getString(R.string.bildirim_deneme_alt));
     }
 
     @Override
@@ -147,10 +147,10 @@ public final class NoticeJob extends JobService {
         if (unread > 0 && r.optLong("mesaj_at") > since) news.add(c.getResources().getQuantityString(R.plurals.bildirim_mesaj, unread, unread));
         if (r.optLong("esles_at") > since) news.add(c.getString(R.string.bildirim_esles));
         if (r.optLong("etiket_at") > since) news.add(c.getString(R.string.bildirim_etiket));
-        if (!news.isEmpty()) show(c, NEWS, String.join(" ", news));
+        if (!news.isEmpty()) show(c, NEWS, news.get(0), news.size() > 1 ? String.join(" ", news.subList(1, news.size())) : c.getString(R.string.bildirim_ac));
         long meetup = r.optLong("bulusma_at");
         if (meetup > 0 && meetup != box.getLong("bulusma", 0)) {
-            show(c, MEETUP, c.getString(R.string.bildirim_bulusma, new SimpleDateFormat("HH.mm", Locale.ROOT).format(new Date((meetup - skew) * 1000))));
+            show(c, MEETUP, c.getString(R.string.bildirim_bulusma), c.getString(R.string.bildirim_bulusma_alt, new SimpleDateFormat("HH.mm", Locale.ROOT).format(new Date((meetup - skew) * 1000))));
             box.edit().putLong("bulusma", meetup).apply();
         }
         box.edit().putLong("goruldu", now()).apply();
@@ -163,13 +163,13 @@ public final class NoticeJob extends JobService {
         return out.toString("UTF-8");
     }
 
-    private static void show(Context c, int id, String text) {
+    private static void show(Context c, int id, String title, String text) {
         NotificationManager m = manager(c);
         m.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.bildirim_kanal), NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).putExtra("sekme", "sohbet").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         m.notify(id, new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_bildirim).setColor(0xFF14327F)
-                .setContentTitle(c.getString(R.string.app_name)).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
     }

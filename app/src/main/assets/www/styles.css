@@ -309,3 +309,4 @@ nav .rozet{position:absolute;top:5px;left:calc(50% + 8px)}
 .gunun{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px 0 6px;padding:9px 4px 10px 16px;border-radius:9px;background:var(--mavi);color:#fff}.gunun p{flex:1}.gunun small,.gunun b{display:block}.gunun small{color:inherit}
 .sirali{margin:0;padding:0;list-style:none}.sirali li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--cizgi)}
 .hata-metni{font:13.5px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.yaz textarea:focus{border-color:var(--vurgu);outline:3px solid var(--odak);outline-offset:0;box-shadow:none}

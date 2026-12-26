@@ -6,9 +6,12 @@
     <string name="dosya_kaydedildi">Dosya kaydedildi.</string>
     <string name="dosya_kaydedilemedi">Dosya kaydedilemedi.</string>
     <string name="bildirim_kanal">Mesajlar, eşleşmeler ve buluşmalar</string>
-    <plurals name="bildirim_mesaj"><item quantity="one">Yeni bir mesajın var.</item><item quantity="other">%d yeni mesajın var.</item></plurals>
+    <plurals name="bildirim_mesaj"><item quantity="one">Yeni bir mesajın var</item><item quantity="other">%d yeni mesajın var</item></plurals>
     <string name="bildirim_esles">Yeni bir eşleşmen var.</string>
     <string name="bildirim_etiket">Şehir sohbetinde senden bahsedildi.</string>
-    <string name="bildirim_bulusma">Buluşman yaklaşıyor: saat %s.</string>
-    <string name="bildirim_deneme">Bildirimler çalışıyor. Yeni bir mesaj gelince böyle görünecek.</string>
+    <string name="bildirim_ac">Okumak için dokun.</string>
+    <string name="bildirim_bulusma">Buluşman yaklaşıyor</string>
+    <string name="bildirim_bulusma_alt">Saat %s. Ayrıntılar sohbette.</string>
+    <string name="bildirim_deneme">Bildirimler çalışıyor</string>
+    <string name="bildirim_deneme_alt">Yeni bir mesaj gelince böyle görünecek.</string>
 </resources>
