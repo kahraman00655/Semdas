@@ -43,7 +43,7 @@ export function MeScreen() {
         {me.moderator && <><Row to="moderasyon"><b>Şikayetleri incele</b></Row><Row to="onaylar"><b>Fotoğraf onaylarını incele</b></Row></>}
         <Row to="guven"><b>Güvenli buluşma</b></Row><Row to="engel"><b>Engellediklerim</b></Row><Row to="sikayetlerim"><b>Şikayetlerim ve sonuçları</b></Row><Row to="gizlilik"><b>Gizlilik</b></Row><Row to="kosullar"><b>Kullanım koşulları</b></Row><Row to="cocuk-guvenligi"><b>Çocuk güvenliği ve bildirim</b></Row>
         <li><button type="button" onClick={invite}><span className="orta"><b>Arkadaşını çağır</b><small>Şehrin kalabalıklaşsın</small></span></button></li>
-        <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Hakkında tuttuğumuz her şey, tek dosyada</small></span></button></li>
+        <li><button type="button" onClick={save}><span className="orta"><b>Verilerimi indir</b><small>Profilin, yazdıkların ve check-in’lerin, tek dosyada</small></span></button></li>
         <li><button type="button" onClick={() => setView('cik')}><span className="orta"><b>Çıkış yap</b></span></button></li>
         <li><button type="button" className="tehlike" onClick={() => setView('sil')}><span className="orta"><b>Hesabımı sil</b></span></button></li>
       </ul>

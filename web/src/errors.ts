@@ -27,6 +27,7 @@ const TEXT: Record<string, string> = {
   bad_city_message: 'Mesaj 1-300 karakter olmalı.', no_contact: 'Şehir sohbetinde bağlantı, telefon ya da IBAN paylaşılamaz.',
   too_many_mentions: 'Bir mesajda en fazla 3 kişiyi etiketleyebilirsin.',
   bad_question: 'Soru 5-140 karakter olmalı.', bad_reply: 'Cevap 1-200 karakter olmalı.', question_open: 'Önceki soruna henüz cevap gelmedi. Önce onu beklemelisin.',
+  no_contact_public: 'Herkese açık yazıya bağlantı, telefon ya da IBAN ekleyemezsin.', reserved_name: 'Bu ad kullanılamaz, uygulama yetkilisi sanılabilir.',
   bad_note: 'Not en fazla 140 karakter olabilir.', too_late: 'Bunun için süre geçti.', bad_time: 'Buluşma şu andan sonra ve 30 gün içinde olmalı.',
   too_many_meetups: 'Yanıt bekleyen 3 önerin var. Önce onları beklemelisin.', bad_status: 'Plan 2-80 karakter olmalı.', no_contact_status: 'Planına bağlantı, telefon ya da IBAN yazamazsın.',
   duplicate: 'Bu mesajı az önce yazdın.',

@@ -4,7 +4,8 @@ import { prepare } from './image';
 import type { Me } from './types';
 import { Button, Confirm, Empty, Failed, Icon, Loading, Page, useApp, useLoad } from './ui';
 
-export const GESTURES = ['Elini yanağına koy', 'Başparmağını kaldır', 'İki parmağınla zafer işareti yap', 'Elini başının üstüne koy', 'Kulağına dokun', 'Avucunu kameraya göster'];
+// 16 birleşim: hazır bir fotoğrafta denk gelmesi zor, ama çekmesi kolay pozlar.
+export const GESTURES = ['Bir', 'İki', 'Üç', 'Dört'].flatMap((n) => ['çenene', 'yanağına', 'alnına', 'kulağına'].map((y) => `${n} parmağını ${y} değdir`));
 export const VERIFY = { approved: 'Onaylı', pending: 'İnceleniyor', rejected: 'Onaylanmadı, yeniden dene', stale: 'Yeni fotoğraf ekledin, yeniden onayla' };
 export const Verified = ({ on }: { on?: boolean }) => (on ? <span className="onayli" role="img" aria-label="Fotoğrafları onaylı"><Icon n="onay" size={14} /></span> : null);
 

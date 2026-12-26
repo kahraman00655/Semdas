@@ -188,7 +188,7 @@ export class Demo implements Backend {
         setTimeout(() => { g.question = { mine: g.question!.mine, theirs: first ?? (p.id === 'p1' ? 'Zor soru. Sanırım parkın arka kapısı.' : 'Bunu yüz yüze anlatayım.'), answered: true }; g.rev = ++this.n; }, 3000); return { ...g };
       }
       case 'answer_question': { const g = this.matches.flatMap((x) => x.log).find((x) => x.id === a.p_message) ?? fail('not_found'); g.question = { ...g.question!, mine: a.p_answer.trim(), theirs: 'Kahve' }; g.rev = ++this.n; return { ...g }; }
-      case 'start_verification': return { gesture: Math.floor(Math.random() * 6) };
+      case 'start_verification': return { gesture: Math.floor(Math.random() * 16) };
       case 'submit_verification': this.onay = 'pending'; setTimeout(() => { if (this.onay === 'pending') this.onay = 'approved'; }, 4000); return null;
       case 'cancel_verification': this.onay = null; return [];
       case 'mod_verifications': return [];

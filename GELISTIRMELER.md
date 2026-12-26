@@ -77,6 +77,18 @@ Her madde: ne değişti, neden. Kaynağı olanların bağlantısı sonda.
 
 `tests/yavas.py` bu koşulların hepsini gerçek sunucu kurallarıyla dener. 320, 360 ve 412 piksel genişlik ile yarım ekran yüksekliği tarandı.
 
+### Beşinci tur: güvenlik ve erişilebilirlik
+Sunucudaki bütün işlevler saldırgan gözüyle okundu, her şüphe için saldırı testi yazıldı. İlk çalıştırmada sekizi de başarılı oldu; şimdi hepsi engelleniyor.
+52. **Mekân fotoğrafı yerini ele vermiyor.** Check-in sürerken eklenen fotoğraf, dışarıdakine o kişinin o an orada olduğunu gösteriyordu. Check-in'ini gizleyenin fotoğrafı da görünüyordu.
+53. **Onay işareti atlatılamıyor.** Onay aldıktan sonra dosyayı silip aynı adla başka fotoğraf yüklenebiliyordu. Onay pozları da 6 yaygın hareketten 16 alışılmadık birleşime çıktı.
+54. **Mola gerçekten mola.** Molada ya da gizli gezinen kişinin uzaklığı, kimliğini bilen biri tarafından sorulabiliyordu.
+55. **Sınırlar aynı anda gelen isteklerle aşılamıyor.** Beğeni, soru ve buluşma sınırları yarışa dayanıklı; mesaj, soru ve öneri birlikte dakikada 30.
+56. **Herkese açık yazıda telefon, bağlantı, IBAN yok.** Ad, tanıtım, cevap, yorum ve mekân adında. "Moderatör" gibi yetkili sanılacak ya da görünmez karakterli adlar alınmıyor.
+57. **Depo korunuyor.** Günlük yükleme sınırı var, kapatılan hesap yükleyemiyor.
+58. **Moderasyon.** Profil kaldırılınca tanıtım yazısı da kalkıyor. Haritadan gelen mekân üç şikayetle gizlenemiyor, moderatör bakıyor.
+59. **Verilerimi indir eksiksiz.** Geri alınan mesajlar, beğeni notları, favoriler, tepkiler ve bildirimler eklendi. Gizlilik metni gerçek davranışla satır satır karşılaştırılıp düzeltildi.
+60. **Ekran okuyucu ve klavye.** Açılan sayfanın arkası artık okunmuyor, odak doğru yere gidip geri dönüyor, bekleyen düğmenin adı kaybolmuyor, sohbette mesajı kimin yazdığı okunuyor. Ekran taraması bunları da denetliyor.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.

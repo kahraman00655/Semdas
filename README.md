@@ -71,6 +71,10 @@ Hepsi `supabase/migrations/` içindeki SQL dosyalarında, sunucuda:
 | Hareketli saatler | Son 90 gün; en az 5 farklı kişi uğradıysa gösterilir |
 | Şikayet sonucu | Şikayet eden sonucu, içeriği kaldırılan nedeni görür; kimin şikayet ettiği söylenmez |
 | Yeniden gönderim | Her özel mesajın numarası var; aynı gönderim iki kez denenirse tek mesaj yazılır |
+| Mekân fotoğrafı | Check-in sürerken yalnızca oradakiler görür; check-in'ini gizleyeninki hiç görünmez |
+| Herkese açık yazı | Ad, tanıtım, cevap, yorum ve mekân adında telefon, bağlantı ve IBAN engelli |
+| Yükleme | Günde 200 dosya; profilde, onayda ya da açık şikayette geçen dosya aynı adla değiştirilemez |
+| Yazma sınırı | Mesaj, soru ve buluşma önerisi birlikte dakikada 30 |
 | Rozet ve geçmiş | Yalnızca kişinin kendisi görür |
 | Günlük sınırlar | 100 beğeni, 20 check-in, 5 yeni mekân, 30 şikayet |
 
