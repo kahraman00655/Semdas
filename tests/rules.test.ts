@@ -728,7 +728,8 @@ test('temizlik: süresi dolanlar silinir, sürenler kalır', async () => {
 });
 test('yeni fonksiyonlar girişsiz çağrılamaz ve her public fonksiyon kapalı listede', async () => {
   const open = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (has_function_privilege('anon', p.oid, 'execute') or not p.prosecdef or p.proconfig is null)`);
-  expect(open).toEqual([]);
+  // Tek istisna: telefonun arka planda oturumsuz sorduğu, anahtar isteyen bildirim sorgusu.
+  expect(open.map((x) => x.proname)).toEqual(['notify_check']); expect(await sql(`select 1 from pg_proc p where p.proname = 'notify_check' and (not p.prosecdef or p.proconfig is null)`)).toEqual([]);
   const admin = await sql(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'admin%' and has_function_privilege('authenticated', p.oid, 'execute')`); expect(admin).toEqual([]);
 });
 
@@ -800,4 +801,70 @@ test('veri dökümü geri alınan mesajı, beğeni notunu ve bildirimleri de iç
   const a = await user('Dökümcü', CAFE), b = await user('Öteki', CAFE), c = await user('Notlu', CAFE); await swipe(a, b, true); const { match_id: m } = await swipe(b, a, true);
   const g = await rpc(a, 'send_message', '$1,$2', [m, 'geri alınacak söz']); await rpc(a, 'unsend_message', '$1', [g.id]); await rpc(a, 'swipe', '$1,$2,$3', [c, true, 'sana notum var']); const s = JSON.stringify(await rpc(a, 'export_me'));
   expect(s).toContain('geri alınacak söz'); expect(s).toContain('sana notum var'); for (const x of [b, c]) expect(s).not.toContain(x);
+});
+
+const moderator = async (name: string) => { const m = await user(name, CAFE); await sql('insert into private.moderators values ($1) on conflict do nothing', [m]); return m; };
+const banned = async (mod: string, who: string, reason: string) => {
+  const r = await user('İhbarcı', CAFE); await rpc(r, 'report', '$1,$2,$3', ['user', who, reason]);
+  return rpc(mod, 'mod_resolve', '$1,$2', [(await sql(`select id from private.reports where target_user = $1 and status = 'open'`, [who]))[0].id, 'ban']);
+};
+const match = async (a: string, b: string) => { await swipe(a, b, true); return (await swipe(b, a, true)).match_id as string; };
+
+test('itiraz: kapatılan hesap bir kez itiraz eder, kabul edilince geri açılır, fotoğrafları o zamana dek durur', async () => {
+  const mod = await moderator('İtirazcı Mod'), a = await user('Haklı', CAFE), b = await user('Haksız', CAFE), seen = await user('Seyirci', CAFE);
+  expect(await code(rpc(a, 'appeal', '$1', ['Neden kapandı anlamadım.']))).toBe('not_found');
+  expect(await banned(mod, a, 'sahte')).toEqual([]); await banned(mod, b, 'taciz');
+  expect((await rpc(a, 'me')).ban).toMatchObject({ reason: 'sahte', appeal: null }); expect(await code(rpc(seen, 'person', '$1', [a]))).toBe('not_found');
+  expect(await code(rpc(a, 'appeal', '$1', ['kısa']))).toBe('bad_appeal');
+  for (const x of [a, b]) await rpc(x, 'appeal', '$1', ['Fotoğraflar bana ait, onaylatabilirim.']);
+  expect(await code(rpc(a, 'appeal', '$1', ['Bir kez daha yazıyorum.']))).toBe('appeal_sent'); expect((await rpc(a, 'me')).ban.appeal.open).toBe(true);
+  expect(await code(rpc(seen, 'mod_appeals'))).toBe('forbidden'); expect(await code(rpc(a, 'mod_decide_appeal', '$1,$2', [1, true]))).toBe('forbidden');
+  const q = (await rpc(mod, 'mod_appeals')) as any[]; const qa = q.find((x) => x.name === 'Haklı'), qb = q.find((x) => x.name === 'Haksız'); expect(qa).toMatchObject({ ban: true, reason: 'sahte' }); expect(qa.evidence.photos).toEqual([`${a}/profilfoto1.jpg`]);
+  expect(await rpc(mod, 'mod_decide_appeal', '$1,$2,$3', [qa.id, true, 'Özür dileriz.'])).toEqual([]); expect(await rpc(mod, 'mod_decide_appeal', '$1,$2,$3', [qb.id, false, 'Mesajlar açıkça tehdit içeriyor.'])).toEqual([`${b}/profilfoto1.jpg`]);
+  const me = await rpc(a, 'me'); expect(me).toMatchObject({ banned: false, ban: null }); expect(me.profile.photos).toEqual([`${a}/profilfoto1.jpg`]); expect(me.notices[0]).toMatchObject({ kind: 'itiraz', reason: 'kabul', note: 'Özür dileriz.' });
+  expect((await rpc(b, 'me')).ban.appeal).toMatchObject({ open: false, answer: 'Mesajlar açıkça tehdit içeriyor.' }); expect(await code(rpc(b, 'appeal', '$1', ['Karara katılmıyorum, tekrar bakın.']))).toBe('appeal_sent');
+  expect(Number((await sql(`select count(*) c from private.banned_emails e join auth.users u on private.email_hash(u.email) = e.email_hash where u.id = $1`, [a]))[0].c)).toBe(0);
+  expect(await code(rpc(mod, 'mod_decide_appeal', '$1,$2', [qa.id, false]))).toBe('not_found');
+});
+
+test('itiraz: cinsel içerikte fotoğraf hemen silinir; itirazsız hesabın fotoğrafı 30 gün sonra', async () => {
+  const mod = await moderator('Temizlik Mod'), a = await user('Kapanan', CAFE), b = await user('Bekleyen', CAFE);
+  expect(await banned(mod, a, 'cinsel')).toEqual([`${a}/profilfoto1.jpg`]); expect(await banned(mod, b, 'spam')).toEqual([]);
+  expect(await rpc(mod, 'mod_expired_files')).toEqual([]); await sql(`update private.profiles set banned_at = now() - interval '31 days' where id = $1`, [b]);
+  await rpc(b, 'appeal', '$1', ['Reklam yapmadım, yanlışlık var.']); expect(await rpc(mod, 'mod_expired_files')).toEqual([]);
+  await rpc(mod, 'mod_decide_appeal', '$1,$2', [(await rpc(mod, 'mod_appeals')).find((x: any) => x.name === 'Bekleyen').id, true]); expect((await rpc(b, 'me')).profile.photos.length).toBe(1);
+  await sql(`update private.profiles set banned_at = now() - interval '31 days' where id = $1`, [b]); expect(await rpc(mod, 'mod_expired_files')).toEqual([`${b}/profilfoto1.jpg`]); expect(await code(rpc(a, 'mod_expired_files'))).toBe('forbidden');
+});
+
+test('kaldırılan içeriğe itiraz: kabul edilirse yorum geri gelir, başkasının bildirimine itiraz edilemez', async () => {
+  const mod = await moderator('Yorum Mod'), a = await user('Yorumcu', CAFE), b = await user('Şikayetçi', CAFE); await venueIn(a, cafe, CAFE, 2, 'Servis yavaştı, garson ilgisizdi.');
+  const [{ id: c }] = await sql(`select id from private.checkins where user_id = $1`, [a]); await rpc(b, 'report', '$1,$2,$3', ['comment', c, 'telif']);
+  await rpc(mod, 'mod_resolve', '$1,$2', [(await sql(`select id from private.reports where target_user = $1`, [a]))[0].id, 'remove']); const [nt] = (await rpc(a, 'me')).notices;
+  expect(await code(rpc(b, 'appeal', '$1,$2', ['Bu bildirim benim değil.', nt.id]))).toBe('not_found'); await rpc(a, 'appeal', '$1,$2', ['Gerçek deneyimimi yazdım.', nt.id]); await rpc(a, 'seen_notices');
+  const it = (await rpc(mod, 'mod_appeals')).find((x: any) => x.name === 'Yorumcu'); expect(it).toMatchObject({ ban: false, kind: 'comment', reason: 'telif', evidence: { comment: 'Servis yavaştı, garson ilgisizdi.' } });
+  await rpc(mod, 'mod_decide_appeal', '$1,$2', [it.id, true]); expect((await sql('select comment_hidden h from private.checkins where id = $1', [c]))[0].h).toBe(false); expect((await rpc(a, 'me')).notices).toMatchObject([{ kind: 'itiraz', reason: 'kabul' }]);
+  expect(await code(rpc(a, 'appeal', '$1,$2', ['İtiraz sonucuna itiraz.', (await rpc(a, 'me')).notices[0].id]))).toBe('not_found');
+});
+
+test('bildirim anahtarı: oturumsuz sorulur, yalnızca sayı ve saat döner, engel ve kapatma sonrası susar', async () => {
+  const a = await user('Uyuyan', CAFE), b = await user('Yazan', CAFE); const k = await rpc(a, 'notify_on') as string; const ask = async (key: string) => (await as('anon', null, 'select public.notify_check($1) r', [key]))[0].r;
+  expect(k).toMatch(/^[0-9a-f]{64}$/); expect(JSON.stringify(await sql('select * from private.notice_keys'))).not.toContain(k); expect(await ask(k)).toMatchObject({ mesaj: 0, mesaj_at: null, esles_at: null, bulusma_at: null });
+  const m = await match(a, b); await rpc(b, 'send_message', '$1,$2', [m, 'gizli kalacak söz']); await rpc(b, 'send_message', '$1,$2', [m, 'ikinci']); let r = await ask(k);
+  expect(r.mesaj).toBe(2); expect(Math.abs(r.mesaj_at - Date.now() / 1000)).toBeLessThan(5); expect(r.esles_at).toBeGreaterThan(0); for (const x of ['gizli', 'Yazan', b, m]) expect(JSON.stringify(r)).not.toContain(x);
+  await rpc(a, 'messages', '$1', [m]); expect((await ask(k)).mesaj).toBe(0);
+  const g = await rpc(b, 'propose_meetup', '$1,$2,$3', [m, cafe, new Date(Date.now() + 40 * 60000).toISOString()]); expect((await ask(k)).bulusma_at).toBe(null); await rpc(a, 'answer_meetup', '$1,$2', [g.id, 'accepted']); expect((await ask(k)).bulusma_at).toBeGreaterThan(Date.now() / 1000);
+  await rpc(a, 'send_city_message', '$1', ['selam oda']); await rpc(b, 'send_city_message', '$1,$2::uuid[]', ['@Uyuyan orada mısın', `{${a}}`]); expect((await ask(k)).etiket_at).toBeGreaterThan(0);
+  await rpc(a, 'block_user', '$1', [b]); expect(await ask(k)).toMatchObject({ mesaj: 0, esles_at: null, etiket_at: null, bulusma_at: null });
+  expect(await ask('0'.repeat(64))).toBe(null); expect(await code(as('anon', null, 'select public.notify_on()'))).toContain('permission denied');
+  const more: string[] = []; for (let i = 0; i < 5; i++) more.push(await rpc(a, 'notify_on')); expect(await ask(k)).toBe(null); expect(await ask(more[4]!)).not.toBe(null);
+  await rpc(a, 'notify_off', '$1', [more[4]]); expect(await ask(more[4]!)).toBe(null); await sql('update private.profiles set banned_at = now() where id = $1', [a]); expect(await ask(more[3]!)).toBe(null);
+});
+
+test('yardım, hata kaydı, bekleme listesi ve yönetim özeti', async () => {
+  const mod = await moderator('Özet Mod'), a = await user('Testçi', NOWHERE), b = await user('Komşu', NOWHERE);
+  for (let i = 0; i < 5; i++) await rpc(a, 'send_feedback', '$1,$2,$3', ['sorun', `Kamera açılmadı ${i}`, 'Android 15, 1.0.30']); expect(await code(rpc(a, 'send_feedback', '$1,$2', ['oneri', 'Bir öneri daha']))).toBe('rate_limit'); expect(await code(rpc(b, 'send_feedback', '$1,$2', ['oneri', 'x']))).toBe('bad_feedback');
+  for (const x of [a, b, a]) await rpc(x, 'log_error', '$1,$2', ['TypeError: x is undefined', 'Android 15']); expect(await rpc(a, 'wish_city')).toBe(null); await rpc(a, 'wish_city', '$1', [6]); await rpc(a, 'wish_city', '$1', [35]); expect(await rpc(b, 'wish_city', '$1', [35])).toEqual({ plate: 35, count: 2 }); expect(await code(rpc(b, 'wish_city', '$1', [82]))).toBe('not_found');
+  expect(await code(rpc(a, 'mod_stats'))).toBe('forbidden'); const s = await rpc(mod, 'mod_stats'); expect(s.wishes).toEqual([{ plate: 35, count: 2 }]); expect(s.errors[0]).toMatchObject({ n: 3 }); expect(s.feedback.length).toBe(5); expect(s.feedback[0]).toMatchObject({ name: 'Testçi', device: 'Android 15, 1.0.30' });
+  expect(JSON.stringify(await sql('select * from private.client_errors'))).not.toContain(a); await rpc(mod, 'mod_feedback_done', '$1', [s.feedback[0].id]); expect((await rpc(mod, 'mod_stats')).feedback.length).toBe(4);
+  const d = await rpc(a, 'export_me'); expect(d.geri_bildirimlerin.length).toBe(5); expect(d.bekledigin_sehir).toBe(35); await rpc(a, 'delete_account'); expect((await rpc(mod, 'mod_stats')).feedback.length).toBe(0);
 });

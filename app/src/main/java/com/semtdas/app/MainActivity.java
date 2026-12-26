@@ -1,10 +1,12 @@
 package com.semtdas.app;
 
 import android.annotation.SuppressLint;
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -38,12 +40,16 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.FileProvider;
+import androidx.core.content.pm.PackageInfoCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -75,6 +81,9 @@ public final class MainActivity extends ComponentActivity {
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), this::write);
     private final ActivityResultLauncher<String[]> askLocation =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> { if (location != null) location.onPermissionResult(); });
+
+    private final ActivityResultLauncher<String> askNotice =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> noticeChanged());
 
     /** Arayüzün kullandığı özellikler için gereken en eski sistem tarayıcısı. */
     private static final int MIN_WEBVIEW = 105;
@@ -233,6 +242,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        NoticeJob.seen(this, true);
         if (web == null) return;
         network = getSystemService(ConnectivityManager.class);
         try {
@@ -246,6 +256,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onStop() {
+        NoticeJob.seen(this, false);
         if (network != null) network.unregisterNetworkCallback(networkWatcher);
         network = null;
         super.onStop();
@@ -262,6 +273,11 @@ public final class MainActivity extends ComponentActivity {
         super.onNewIntent(intent);
         String name = tab(intent);
         if (!name.isEmpty()) js("window.__semtdasTab&&window.__semtdasTab('" + name.substring(1) + "')");
+    }
+
+    /** Bildirim ayarı ya da izni değişti: arayüze güncel durumu bildirir. */
+    private void noticeChanged() {
+        js("window.__semtdasNotice&&window.__semtdasNotice('" + NoticeJob.state(this) + "')");
     }
 
     private void js(String code) {
@@ -344,6 +360,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        noticeChanged();    // Telefon ayarlarından izin açılıp dönülmüş olabilir.
     }
 
     @Override
@@ -412,6 +429,49 @@ public final class MainActivity extends ComponentActivity {
                     .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, from)
                     .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, from + 2 * 3_600_000L);
             runOnUiThread(() -> open(add));
+        }
+
+        /** Sürüm numarası ve telefon bilgisi: "güncelle" ekranı ve kişinin gönderdiği sorun bildirimi için. */
+        @JavascriptInterface
+        public String about() {
+            try {
+                PackageInfo app = getPackageManager().getPackageInfo(getPackageName(), 0), view = WebView.getCurrentWebViewPackage();
+                return new JSONObject().put("code", PackageInfoCompat.getLongVersionCode(app)).put("version", app.versionName)
+                        .put("device", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", WebView " + (view == null ? "?" : view.versionName)).toString();
+            } catch (PackageManager.NameNotFoundException | JSONException e) {
+                return "{}";
+            }
+        }
+
+        /** "kapali", "acik" ya da "engelli" (telefon ayarlarından kapatılmış). */
+        @JavascriptInterface
+        public String noticeState() {
+            return NoticeJob.state(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void noticeOn(String url, String key, String token) {
+            NoticeJob.start(MainActivity.this, url, key, token);
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotice.launch(Manifest.permission.POST_NOTIFICATIONS);
+                else noticeChanged();
+            });
+        }
+
+        @JavascriptInterface
+        public void noticeOff() {
+            NoticeJob.stop(MainActivity.this);
+            runOnUiThread(MainActivity.this::noticeChanged);
+        }
+
+        @JavascriptInterface
+        public void noticeTest() {
+            NoticeJob.test(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openNoticeSettings() {
+            runOnUiThread(() -> open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
         }
 
         @JavascriptInterface

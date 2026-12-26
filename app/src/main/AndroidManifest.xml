@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- İnternet gelince ekranın kendiliğinden yenilenmesi için. Kullanıcıya sorulmaz. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Bildirimler: yalnızca kişi açarsa sorulur. İkincisi, telefon yeniden başlayınca bildirim sorgusu sürsün diye. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Yalnızca uygulama açıkken. Arka plan konumu (ACCESS_BACKGROUND_LOCATION) bilerek istenmez. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -29,6 +32,8 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
         </activity>
+
+        <service android:name=".NoticeJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
