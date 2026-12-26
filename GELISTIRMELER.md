@@ -111,6 +111,8 @@ Sunucudaki bütün işlevler saldırgan gözüyle okundu, her şüphe için sald
 75. **Güncelleme ekranı.** Çok eski sürümü sunucudan durdurma (`min_app`).
 76. **Profil menüsü gruplandı.** 20 satırlık tek liste yerine beş başlık. Bütün fotoğrafları kaldırılan kişi de artık yeni fotoğraf ekleyip devam edebilir.
 
+77. **Android 15 emülatöründe deneme.** Giriş, konum ve bildirim izni pencereleri, GPS, geri tuşu, arka plan bildirimi, fotoğraf seçici, paylaşma, koyu tema ve büyük yazı artık her Android değişikliğinde kendiliğinden deneniyor (`tests/telefon.py`). İlk çalıştırmada bir hata yakaladı: uygulama telefon ayarlarından zorla durdurulunca bildirim sorgusu bir daha kurulmuyordu; düzeltildi.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.

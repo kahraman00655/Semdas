@@ -47,6 +47,6 @@ jobs:
       - name: Kayıtlar
         if: always()
         run: |
-          tail -20 /tmp/sunucu.txt /tmp/emulator.txt || true
+          tail -n 20 /tmp/sunucu.txt || true; tail -n 20 /tmp/emulator.txt || true
           timeout 30 $ANDROID_HOME/platform-tools/adb logcat -d -b crash | tail -60 || true
           timeout 30 $ANDROID_HOME/platform-tools/adb logcat -d | grep -E "semtdas|chromium" | grep -v "Accessing hidden" | tail -60 || true
