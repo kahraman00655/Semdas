@@ -25,6 +25,8 @@ jobs:
         run: |
           WWW=app/src/main/assets/www
           cp docs/gizlilik.html docs/kosullar.html docs/cocuk-guvenligi.html docs/yasal.css $WWW/yasal/
+          # Doldurulmamış alan deneme APK'sında okunur dursun; yayın paketi zaten aşağıdaki kontrolde durur.
+          sed -i 's/{{[A-Z_]*}}/[yayından önce eklenecek]/g' $WWW/yasal/*.html
           if [ -n "$SUPABASE_URL" ]; then
             jq -nr --arg u "$SUPABASE_URL" --arg k "$SUPABASE_KEY" '"window.SEMTDAS_CONFIG = " + ({supabaseUrl:$u, supabaseKey:$k}|tojson) + ";"' > $WWW/config.js
           else

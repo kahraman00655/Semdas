@@ -89,6 +89,11 @@ Sunucudaki bütün işlevler saldırgan gözüyle okundu, her şüphe için sald
 59. **Verilerimi indir eksiksiz.** Geri alınan mesajlar, beğeni notları, favoriler, tepkiler ve bildirimler eklendi. Gizlilik metni gerçek davranışla satır satır karşılaştırılıp düzeltildi.
 60. **Ekran okuyucu ve klavye.** Açılan sayfanın arkası artık okunmuyor, odak doğru yere gidip geri dönüyor, bekleyen düğmenin adı kaybolmuyor, sohbette mesajı kimin yazdığı okunuyor. Ekran taraması bunları da denetliyor.
 
+### Son tur: bütün ekranlara gözle bakış
+61. **Kaybolan dokunuş düzeltildi.** Profil ekranındaki satırlar her yenilemede baştan kuruluyordu; parmak basılıyken yenilenirse dokunuş boşa gidiyordu. Ekran taraması artık bunu her ekranda deniyor.
+62. **Bildirim balonu çekiliyor.** Başka bir yere dokununca kapanır, yeni açılan sayfanın düğmesini örtmez.
+63. **Küçük düzeltmeler.** Profil doluluk çubuğu soldan dolar; cumartesi günü buluşma önerisi "Haftaya cumartesi" der; deneme APK'sında yasal metnin boş alanları okunur görünür.
+
 ### Bilerek eklenmeyenler
 - **"Görüldü" işareti:** araştırmalarda kaygıyı artırıyor. [10]
 - **Herkese açık sıralama ve seri:** rekabet ve yorgunluk yaratıyor.
