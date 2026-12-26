@@ -31,6 +31,13 @@ def wait(pat, t=40, **k):
     shot('BULUNAMADI'); print('EKRANDA:',[x[0] or x[1] for x in nodes() if x[0] or x[1]][:60]); raise SystemExit(f'bulunamadı: {pat}')
 def tap(pat, t=40, **k):
     x1,y1,x2,y2=wait(pat,t,**k)[3]; sh(f'input tap {(x1+x2)//2} {(y1+y2)//2}'); time.sleep(.9)
+def field(i=0):
+    # WebView alanın etiketini vermiyor; sırayla bulunur.
+    for _ in range(20):
+        e=[n for n in nodes() if 'EditText' in n[2]]
+        if len(e)>i: x1,y1,x2,y2=e[i][3]; sh(f'input tap {(x1+x2)//2} {(y1+y2)//2}'); time.sleep(1); return
+        time.sleep(.7)
+    raise SystemExit('yazı alanı yok')
 def back(): sh('input keyevent 4'); time.sleep(1)
 def scroll(n=1):
     for _ in range(n): sh('input swipe 540 1700 540 700 250'); time.sleep(.6)
@@ -60,8 +67,7 @@ sh('settings put global window_animation_scale 0; settings put global transition
 print('Android',sh('getprop ro.build.version.release').strip(),'WebView',re.findall(r'versionName=(\S+)',sh('dumpsys package com.google.android.webview'))[:1])
 adb('install','-r',sys.argv[1]); adb('reverse','tcp:8787','tcp:8787'); sh(f'am start -W -n {PKG}/com.semtdas.app.MainActivity')
 
-wait('Giriş yap',90); shot('01-karsilama'); tap('Giriş yap'); tap('E-posta',cls='EditText'); sh('input text ayla@test.local'); time.sleep(1); shot('02-klavye')
-box=[n for n in nodes() if 'EditText' in n[2]][1][3]; sh(f'input tap {(box[0]+box[2])//2} {(box[1]+box[3])//2}'); time.sleep(.6); sh('input text gizli1234'); time.sleep(.6); tap('^Giriş yap$',cls='Button',last=True); step('klavyeyle giriş yapıldı')
+wait('Giriş yap',90); shot('01-karsilama'); tap('Giriş yap'); wait('E-posta'); field(0); sh('input text ayla@test.local'); time.sleep(1); shot('02-klavye'); field(1); sh('input text gizli1234'); time.sleep(.6); tap('^Giriş yap$',cls='Button',last=True); step('klavyeyle giriş yapıldı')
 wait('Konum izni'); tap('Konumu aç'); time.sleep(1.5); shot('03-izin'); tap('(?i)while using the app|Uygulama kullanıl'); wait('BATI MAHALLESİ',90); shot('04-kesfet'); step('sistem izin penceresi ve gerçek GPS yolu: mahalle tabelası çıktı')
 
 tap('^Profil$',last=True); scroll_to('^Bildirimler'); tap('^Bildirimler'); tap('Uygulama kapalıyken haber ver'); time.sleep(1); shot('05-bildirim-izni'); tap('^(Allow|İzin ver)$'); wait('Deneme bildirimi gönder'); shot('06-bildirim-acik'); tap('Deneme bildirimi gönder'); time.sleep(1.5)
@@ -73,7 +79,7 @@ time.sleep(2); ping(); sql(f"insert into private.swipes (from_id,to_id,liked) va
 assert 'Yeni bir mesajın var.' in n and 'Yeni bir eşleşmen var.' in n and 'gizli' not in n and 'Bora' not in n, n; sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('08-arka-plan'); step('uygulama arkadayken mesaj ve eşleşme bildirimi geldi, ad ve metin yok')
 tap('Yeni bir mesajın var'); wait('Sıra sende',60); shot('09-bildirimden'); assert 'Yeni bir mesaj' not in notes(); step('bildirime dokununca Sohbetler açıldı, bildirim kalktı')
 B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(); step('uygulama açıkken bildirim çıkmadı')
-tap('^Bora'); wait('açıkken gelen'); tap('^Mesaj$|Mesaj yaz',cls='EditText'); time.sleep(1); shot('10-sohbet-klavye'); back(); back(); sh('input keyevent 3'); time.sleep(2)
+tap('^Bora'); wait('açıkken gelen'); field(0); shot('10-sohbet-klavye'); back(); back(); sh('input keyevent 3'); time.sleep(2)
 job(); assert not notes().strip() or 'mesaj' not in notes(), notes(); step('okunan mesaj için yeniden bildirim gelmedi')
 sql(f"with g as (insert into private.messages (match_id,sender,kind,body) values ('{m}','{bora}','meetup','Buluşma önerisi') returning id) insert into private.meetups (message_id,venue_id,starts_at,status) select g.id,(select id from private.venues where name='İnci Kahvesi'),now()+interval '40 minutes','accepted' from g"); job(); assert 'Buluşman yaklaşıyor: saat' in notes(), notes(); sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('11-bulusma'); sh('cmd statusbar collapse; service call notification 1'); step('yaklaşan buluşma hatırlatıldı')
 
