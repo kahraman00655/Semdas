@@ -1,0 +1,85 @@
+"""Uygulamayı Android emülatöründe dener: giriş, izin pencereleri, GPS, geri tuşu, arka plan bildirimi, koyu tema, büyük yazı.
+Kullanım: python3 tests/telefon.py uygulama.apk     Önce: tests/pg.sh, bun tests/server.ts ve açık bir emülatör.  (.github/workflows/telefon.yml hepsini kurar)"""
+import base64, io, json, re, subprocess, sys, threading, time, urllib.request, xml.etree.ElementTree as ET
+from PIL import Image
+URL='http://127.0.0.1:8787'; PKG='com.semtdas.app.deneme'; CAFE=(39.0501,30.0500); step=lambda s: print('✓',s,flush=True)
+def adb(*a, raw=False, ok=False):
+    r=subprocess.run(['adb',*a],capture_output=True,timeout=120)
+    if r.returncode and not ok: raise SystemExit(f'adb {a}: {r.stderr.decode()[:400]}')
+    return r.stdout if raw else r.stdout.decode(errors='replace')
+def sh(c, **k): return adb('shell',c,**k)
+def shot(name):
+    im=Image.open(io.BytesIO(adb('exec-out','screencap','-p',raw=True))).convert('RGB'); im.thumbnail((300,700)); b=io.BytesIO(); im.save(b,'JPEG',quality=45); t=base64.b64encode(b.getvalue()).decode()
+    for i in range(0,len(t),4000): print(f'RESIM {name} {i//4000:02d} {t[i:i+4000]}',flush=True)
+def nodes():
+    for _ in range(6):
+        out=sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && cat /sdcard/u.xml',ok=True); i=out.find('<?xml')
+        if i>=0:
+            try: return [(n.get('text') or '',n.get('content-desc') or '',n.get('class') or '',tuple(map(int,re.findall(r'\d+',n.get('bounds')))),n.get('checked')=='true') for n in ET.fromstring(out[i:].strip()).iter('node')]
+            except ET.ParseError: pass
+        time.sleep(1)
+    return []
+def find(pat, cls=None, last=False):
+    hit=[n for n in nodes() if (re.search(pat,n[0]) or re.search(pat,n[1])) and (not cls or cls in n[2]) and n[3][3]>n[3][1] and n[3][2]>n[3][0]]
+    return hit[-1 if last else 0] if hit else None
+def wait(pat, t=40, **k):
+    end=time.time()+t
+    while time.time()<end:
+        n=find(pat,**k)
+        if n: return n
+        time.sleep(.7)
+    shot('BULUNAMADI'); print('EKRANDA:',[x[0] or x[1] for x in nodes() if x[0] or x[1]][:60]); raise SystemExit(f'bulunamadı: {pat}')
+def tap(pat, t=40, **k):
+    x1,y1,x2,y2=wait(pat,t,**k)[3]; sh(f'input tap {(x1+x2)//2} {(y1+y2)//2}'); time.sleep(.9)
+def back(): sh('input keyevent 4'); time.sleep(1)
+def scroll(n=1):
+    for _ in range(n): sh('input swipe 540 1700 540 700 250'); time.sleep(.6)
+def scroll_to(pat, tries=9):
+    for _ in range(tries):
+        n=find(pat)
+        if n and 300<n[3][1] and n[3][3]<2050: return
+        scroll()
+    raise SystemExit(f'kaydırınca bulunamadı: {pat}')
+def notes(): return sh(f'dumpsys notification --noredact | grep -A45 "pkg={PKG}" | grep -E "android.(title|text)="',ok=True)
+def post(path, body, token=None, kind='application/json'):
+    h={'content-type':kind,'apikey':'yerel'}; token and h.update(authorization='Bearer '+token); r=urllib.request.urlopen(urllib.request.Request(URL+path, body if isinstance(body,bytes) else json.dumps(body).encode(), h)).read(); return json.loads(r) if r else None
+def sql(q): urllib.request.urlopen(urllib.request.Request(URL+'/test/sql', q.encode()))
+def person(name, mail):
+    post('/auth/v1/signup',{'email':mail,'password':'gizli1234'}); s=post('/auth/v1/verify',{'type':'signup','email':mail,'token':'123456'}); t,u=s['access_token'],s['user']['id']
+    b=io.BytesIO(); Image.new('RGB',(600,800),(40,110,90) if name=='Bora' else (190,80,60)).save(b,'JPEG'); photo=f'{u}/profilfoto1.jpg'
+    for p in (photo,photo.replace('.jpg','_k.jpg')): post(f'/storage/v1/object/photos/{p}',b.getvalue(),t,'image/jpeg')
+    rpc=lambda fn,**a: post('/rest/v1/rpc/'+fn,a,t); rpc('save_profile',p_name=name,p_birth_date='1995-05-05',p_bio='Kahve ve uzun yürüyüş severim.',p_photos=[photo],p_accept_terms=True); return u,rpc
+def job(): sh(f'cmd jobscheduler run -f {PKG} 1',ok=True); time.sleep(6)
+def crash(): return adb('logcat','-d','-b','crash')
+
+emu,_=person('Ayla','ayla@test.local'); bora,B=person('Bora','bora@test.local'); ping=lambda: B('ping',p_lat=CAFE[0],p_lon=CAFE[1],p_accuracy=12,p_mocked=False); ping()
+def gps():
+    while True: subprocess.run(['adb','emu','geo','fix',str(CAFE[1]),str(CAFE[0])],capture_output=True); time.sleep(2)
+threading.Thread(target=gps,daemon=True).start()
+sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put secure show_ime_with_hard_keyboard 1; svc power stayon true; wm dismiss-keyguard; logcat -c')
+print('Android',sh('getprop ro.build.version.release').strip(),'WebView',re.findall(r'versionName=(\S+)',sh('dumpsys package com.google.android.webview'))[:1])
+adb('install','-r',sys.argv[1]); adb('reverse','tcp:8787','tcp:8787'); sh(f'am start -W -n {PKG}/com.semtdas.app.MainActivity')
+
+wait('Giriş yap',90); shot('01-karsilama'); tap('Giriş yap'); tap('E-posta',cls='EditText'); sh('input text ayla@test.local'); time.sleep(1); shot('02-klavye')
+box=[n for n in nodes() if 'EditText' in n[2]][1][3]; sh(f'input tap {(box[0]+box[2])//2} {(box[1]+box[3])//2}'); time.sleep(.6); sh('input text gizli1234'); time.sleep(.6); tap('^Giriş yap$',cls='Button',last=True); step('klavyeyle giriş yapıldı')
+wait('Konum izni'); tap('Konumu aç'); time.sleep(1.5); shot('03-izin'); tap('(?i)while using the app|Uygulama kullanıl'); wait('BATI MAHALLESİ',90); shot('04-kesfet'); step('sistem izin penceresi ve gerçek GPS yolu: mahalle tabelası çıktı')
+
+tap('^Profil$',last=True); scroll_to('^Bildirimler'); tap('^Bildirimler'); tap('Uygulama kapalıyken haber ver'); time.sleep(1); shot('05-bildirim-izni'); tap('^(Allow|İzin ver)$'); wait('Deneme bildirimi gönder'); shot('06-bildirim-acik'); tap('Deneme bildirimi gönder'); time.sleep(1.5)
+assert 'Bildirimler çalışıyor' in notes(), notes(); sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('07-deneme-bildirimi'); sh('cmd statusbar collapse'); time.sleep(1); step('bildirim izni ve deneme bildirimi')
+j=sh(f'dumpsys jobscheduler | grep -A25 "{PKG}/com.semtdas.app.NoticeJob"'); assert 'PERIODIC' in j and 'PERSISTED' in j, j[:800]; step('15 dakikalık sorgu kuruldu, yeniden başlatmada sürecek')
+
+back(); assert find('^Profil$'); back(); time.sleep(1); top=sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"'); assert PKG not in top, top; step('geri tuşu önce sayfayı, sonra uygulamayı kapattı')
+time.sleep(2); ping(); sql(f"insert into private.swipes (from_id,to_id,liked) values ('{emu}','{bora}',true)"); m=B('swipe',p_to=emu,p_like=True)['match_id']; B('send_message',p_match=m,p_body='gizli kalacak cümle'); job(); n=notes(); print(n)
+assert 'Yeni bir mesajın var.' in n and 'Yeni bir eşleşmen var.' in n and 'gizli' not in n and 'Bora' not in n, n; sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('08-arka-plan'); step('uygulama arkadayken mesaj ve eşleşme bildirimi geldi, ad ve metin yok')
+tap('Yeni bir mesajın var'); wait('Sıra sende',60); shot('09-bildirimden'); assert 'Yeni bir mesaj' not in notes(); step('bildirime dokununca Sohbetler açıldı, bildirim kalktı')
+B('send_message',p_match=m,p_body='açıkken gelen'); job(); assert 'Yeni bir mesaj' not in notes(); step('uygulama açıkken bildirim çıkmadı')
+tap('^Bora'); wait('açıkken gelen'); tap('^Mesaj$|Mesaj yaz',cls='EditText'); time.sleep(1); shot('10-sohbet-klavye'); back(); back(); sh('input keyevent 3'); time.sleep(2)
+job(); assert not notes().strip() or 'mesaj' not in notes(), notes(); step('okunan mesaj için yeniden bildirim gelmedi')
+sql(f"with g as (insert into private.messages (match_id,sender,kind,body) values ('{m}','{bora}','meetup','Buluşma önerisi') returning id) insert into private.meetups (message_id,venue_id,starts_at,status) select g.id,(select id from private.venues where name='İnci Kahvesi'),now()+interval '40 minutes','accepted' from g"); job(); assert 'Buluşman yaklaşıyor: saat' in notes(), notes(); sh('cmd statusbar expand-notifications'); time.sleep(1.5); shot('11-bulusma'); sh('cmd statusbar collapse; service call notification 1'); step('yaklaşan buluşma hatırlatıldı')
+
+sh('cmd uimode night yes; settings put system font_scale 1.3'); sh(f'am force-stop {PKG}; am start -W -n {PKG}/com.semtdas.app.MainActivity'); wait('BATI MAHALLESİ',90); time.sleep(2); shot('12-koyu-buyuk'); tap('^Profil$',last=True); shot('13-koyu-profil'); step('koyu tema ve %130 yazı')
+sh('cmd uimode night no; settings put system font_scale 1.0'); time.sleep(2); wait('BATI MAHALLESİ',60)
+tap('^Profil$',last=True); tap('Fotoğraf ve yazı'); tap('Fotoğraf ekle|Fotoğraf seç'); time.sleep(3); top=sh('dumpsys activity activities | grep -m1 topResumedActivity'); shot('14-foto-secici'); print(top); assert 'photopicker' in top.lower() or 'photo' in top.lower() or 'documentsui' in top.lower(), top; back(); wait('Profili düzenle'); back(); step('telefonun fotoğraf seçicisi açıldı, geri dönüldü')
+scroll_to('Arkadaşını çağır'); tap('Arkadaşını çağır'); time.sleep(2.5); shot('15-paylas'); top=sh('dumpsys activity activities | grep -m1 topResumedActivity'); assert PKG+'/' not in top, top; back(); step('paylaş menüsü açıldı')
+scroll_to('^Çıkış yap'); tap('^Çıkış yap'); tap('^Çıkış yap$',cls='Button',last=True); wait('Giriş yap'); j=sh(f'dumpsys jobscheduler | grep "{PKG}/com.semtdas.app.NoticeJob" | grep "JOB #"',ok=True); assert not j.strip(), j; step('çıkışta sorgu durdu')
+c=crash(); assert PKG not in c, c[-3000:]; print('HATA YOK')

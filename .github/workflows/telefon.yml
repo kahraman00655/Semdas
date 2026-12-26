@@ -1,0 +1,48 @@
+name: Emülatörde deneme
+# Uygulamayı gerçek bir Android emülatöründe, yerel test sunucusuna bağlı olarak açar ve dener.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/src/main/java/**', 'app/src/main/res/**', 'app/src/main/AndroidManifest.xml', 'app/build.gradle.kts', 'tests/telefon.py', '.github/workflows/telefon.yml']
+permissions: { contents: read }
+jobs:
+  telefon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: oven-sh/setup-bun@v2
+      - name: Test sunucusuna bağlanan APK
+        run: |
+          # Yalnızca bu denemede: şifresiz yerel adrese izin. Yayınlanan uygulama yalnızca https kullanır.
+          sed -i 's#<application#<application android:usesCleartextTraffic="true"#' app/src/main/AndroidManifest.xml
+          sed -i 's#startsWith("https://")#startsWith("http")#' app/src/main/java/com/semtdas/app/NoticeJob.java
+          echo "window.SEMTDAS_CONFIG={supabaseUrl:'http://localhost:8787',supabaseKey:'yerel'}" > app/src/main/assets/www/config.js
+          chmod +x gradlew && ./gradlew --no-daemon -q assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk /tmp/uygulama.apk
+      - name: Test sunucusu
+        run: |
+          ls /usr/lib/postgresql/*/bin/initdb || (sudo apt-get update -q && sudo apt-get install -yq postgresql)
+          sudo tests/pg.sh; (nohup bun tests/server.ts > /tmp/sunucu.txt 2>&1 &); sleep 3; curl -sf localhost:8787/config.js
+      - name: Emülatör
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG='system-images;android-35;google_apis;x86_64'
+          yes | $SDK/sdkmanager --licenses > /dev/null || true
+          $SDK/sdkmanager --install emulator platform-tools "$IMG" > /dev/null
+          echo no | $SDK/avdmanager create avd -n t -k "$IMG" --device pixel_6 --force
+          (nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 > /tmp/emulator.txt 2>&1 &)
+          timeout 300 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Deneme
+        run: |
+          pip install -q pillow
+          PATH=$PATH:$ANDROID_HOME/platform-tools python3 tests/telefon.py /tmp/uygulama.apk
+      - name: Kayıtlar
+        if: always()
+        run: |
+          tail -20 /tmp/sunucu.txt /tmp/emulator.txt || true
+          $ANDROID_HOME/platform-tools/adb logcat -d -b crash | tail -60 || true
+          $ANDROID_HOME/platform-tools/adb logcat -d | grep -E "semtdas|chromium" | grep -v "Accessing hidden" | tail -60 || true

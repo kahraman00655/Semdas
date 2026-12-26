@@ -20,7 +20,10 @@ for (const c of [cityA, cityB]) {
   await db.unsafe('select public.admin_import_venues($1, $2::text::jsonb)', [id, JSON.stringify(d.venues)]);
 }
 
-Bun.serve({ port: 8787, hostname: '127.0.0.1', async fetch(req) {
+// Android'de sayfa başka adresten (appassets) geldiği için sunucu, Supabase gibi CORS başlığı döndürmeli.
+const open = (r: Response) => { for (const k of ['origin', 'headers', 'methods']) r.headers.set('access-control-allow-' + k, k === 'headers' ? 'authorization, apikey, content-type' : k === 'methods' ? 'GET, POST, PUT, DELETE' : '*'); return r; };
+Bun.serve({ port: 8787, hostname: '127.0.0.1', fetch: async (req) => open(req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await answer(req)) });
+async function answer(req: Request): Promise<Response> {
   const u = new URL(req.url), p = u.pathname, uid = tokens.get((req.headers.get('authorization') ?? '').replace('Bearer ', ''));
   if (p === '/config.js') return new Response(`window.SEMTDAS_CONFIG={supabaseUrl:'http://127.0.0.1:8787',supabaseKey:'yerel'}`, { headers: { 'content-type': 'text/javascript' } });
   if (p === '/test/code') return new Response(codes.get(u.searchParams.get('email')!) ?? '');
@@ -69,5 +72,5 @@ Bun.serve({ port: 8787, hostname: '127.0.0.1', async fetch(req) {
   }
   const f = Bun.file(root + (p === '/' ? 'index.html' : decodeURIComponent(p.slice(1))));
   return (await f.exists()) ? new Response(f) : new Response(null, { status: 404 });
-} });
+}
 console.log('hazır');
